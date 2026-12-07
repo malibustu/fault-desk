@@ -13,6 +13,9 @@
 | `ticket attach` | Copy file into archive store |
 | `ticket list` | All tickets, newest first |
 | `ticket show <id>` | Details, ServiceNow URL if `sys_id` set, archives |
+| `manual import <pdf>` | Add PDF to library (`--product`, `--title`) |
+| `manual list` | Imported manuals |
+| `manual search <query>` | FTS5 search (`--product`, `--limit`) |
 
 ### Config (`fault-desk.json`)
 - `data_root` — portable path (copy whole tree to VM)
