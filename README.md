@@ -21,4 +21,4 @@ python3 -m fault_desk ticket create "Lab triage" --inc INC8001234
 python3 -m fault_desk ticket attach <ticket-id> /path/to/sample.log --product xt_via
 ```
 
-`make run` runs `doctor` (Block 0 default).
+`make run` runs `doctor` (Block 0 default).# fault-desk
