@@ -24,6 +24,7 @@ class DeskConfig:
     postgres_dsn: str | None = None
     offline: bool = False
     servicenow_inc_url_template: str | None = None
+    ollama_model: str = "llama3.1:8b"
 
     @property
     def archives_dir(self) -> Path:
@@ -80,6 +81,7 @@ class _ConfigFile:
     postgres_dsn: str | None = None
     offline: bool = False
     servicenow_inc_url_template: str | None = None
+    ollama_model: str = "llama3.1:8b"
 
 
 def load_config(path: Path | None = None) -> DeskConfig:
@@ -98,6 +100,7 @@ def load_config(path: Path | None = None) -> DeskConfig:
         postgres_dsn=parsed.postgres_dsn,
         offline=bool(parsed.offline),
         servicenow_inc_url_template=parsed.servicenow_inc_url_template,
+        ollama_model=parsed.ollama_model,
     )
 
 
@@ -112,6 +115,7 @@ def init_workspace(path: Path | None = None) -> DeskConfig:
         "postgres_dsn": None,
         "offline": False,
         "servicenow_inc_url_template": "https://example.service-now.com/nav_to.do?uri=incident.do?sys_id={sys_id}",
+        "ollama_model": "llama3.1:8b",
     }
     cfg_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     cfg = load_config(cfg_path)

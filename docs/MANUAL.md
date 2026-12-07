@@ -16,12 +16,14 @@
 | `manual import <pdf>` | Add PDF to library (`--product`, `--title`) |
 | `manual list` | Imported manuals |
 | `manual search <query>` | FTS5 search (`--product`, `--limit`) |
+| `ticket ask <id> "…"` | Ollama answer with hypotheses + citations (`--json`) |
 
 ### Config (`fault-desk.json`)
 - `data_root` — portable path (copy whole tree to VM)
 - `ollama_host` — local inference endpoint
 - `postgres_dsn` — optional, later block
 - `offline` — skip Ollama HTTP check
+- `ollama_model` — model tag for `ticket ask` (must be pulled in Ollama)
 
 ### Mac → server migration (preview)
 1. Stop app

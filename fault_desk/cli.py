@@ -13,6 +13,7 @@ from fault_desk.tickets.models import TicketId
 from fault_desk.manuals.display import format_manual_row, format_search_hit
 from fault_desk.manuals.extract import ManualExtractError
 from fault_desk.manuals.store import ManualStore
+from fault_desk.rag.ask import AskError, answer_to_json, ask_ticket, format_answer_human
 from fault_desk.tickets.store import TicketStore
 
 
@@ -43,6 +44,10 @@ def build_parser() -> argparse.ArgumentParser:
     ticket_sub.add_parser("list", help="List tickets (newest first)")
     show = ticket_sub.add_parser("show", help="Show one ticket and its archives")
     show.add_argument("ticket_id")
+    ask = ticket_sub.add_parser("ask", help="Ask using ticket logs + manual library (Ollama)")
+    ask.add_argument("ticket_id")
+    ask.add_argument("question")
+    ask.add_argument("--json", action="store_true", help="Print validated JSON only")
 
     manual = sub.add_parser("manual", help="PDF manual library")
     manual_sub = manual.add_subparsers(dest="manual_cmd", required=True)
@@ -126,6 +131,30 @@ def _ticket_command(cfg, args) -> int:
                 return 1
             attached = archives.list_for_ticket(tid)
             print(format_ticket_show(ticket, attached, cfg))
+            return 0
+        if args.ticket_cmd == "ask":
+            tid = TicketId(args.ticket_id)
+            if tickets.get(tid) is None:
+                print(f"fault_desk: unknown ticket {tid}", file=sys.stderr)
+                return 1
+            manuals = ManualStore(cfg.db_path, cfg.manuals_dir)
+            try:
+                answer, chunks = ask_ticket(
+                    cfg,
+                    tid,
+                    args.question,
+                    manual_store=manuals,
+                    archive_store=archives,
+                )
+            except AskError as exc:
+                print(f"fault_desk: {exc}", file=sys.stderr)
+                return 1
+            finally:
+                manuals.close()
+            if args.json:
+                print(answer_to_json(answer))
+            else:
+                print(format_answer_human(answer, chunks))
             return 0
     finally:
         tickets.close()

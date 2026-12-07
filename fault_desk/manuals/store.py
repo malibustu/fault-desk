@@ -122,6 +122,22 @@ class ManualStore:
         ).fetchall()
         return [_row_to_manual(row) for row in rows]
 
+    def page_excerpt(self, manual_id: str, page_number: int, *, max_chars: int = 2000) -> str:
+        row = self._conn.execute(
+            """
+            SELECT body FROM manual_fts
+            WHERE manual_id = ? AND page_number = ?
+            LIMIT 1
+            """,
+            (manual_id, page_number),
+        ).fetchone()
+        if row is None:
+            return ""
+        body = row["body"]
+        if len(body) <= max_chars:
+            return body
+        return body[:max_chars] + "…"
+
     def search(
         self,
         query: str,
