@@ -11,10 +11,10 @@ do_setup() {
   if python3 -m venv .venv 2>/dev/null; then
     # shellcheck source=/dev/null
     . .venv/bin/activate
-    pip install -q pytest
+    pip install -q pytest pymupdf
   else
     echo "venv unavailable; installing pytest for current user"
-    pip install -q --user pytest
+    pip install -q --user pytest pymupdf
   fi
 }
 

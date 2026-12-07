@@ -10,13 +10,17 @@ from fault_desk.config import ConfigError, absolute_path, init_workspace, load_c
 from fault_desk.doctor import format_json, format_report, overall_exit_code, run_checks
 from fault_desk.tickets.display import format_ticket_list_row, format_ticket_show
 from fault_desk.tickets.models import TicketId
+from fault_desk.manuals.display import format_manual_row, format_search_hit
+from fault_desk.manuals.extract import ManualExtractError
+from fault_desk.manuals.store import ManualStore
+from fault_desk.rag.ask import AskError, answer_to_json, ask_ticket, format_answer_human
 from fault_desk.tickets.store import TicketStore
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python3 -m fault_desk",
-        description="Offline fault desk scaffold (Block 0).",
+        description="Offline fault desk — tickets, manuals, evidence (local).",
     )
     parser.add_argument("--config", default="fault-desk.json", help="Path to fault-desk.json")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -40,6 +44,22 @@ def build_parser() -> argparse.ArgumentParser:
     ticket_sub.add_parser("list", help="List tickets (newest first)")
     show = ticket_sub.add_parser("show", help="Show one ticket and its archives")
     show.add_argument("ticket_id")
+    ask = ticket_sub.add_parser("ask", help="Ask using ticket logs + manual library (Ollama)")
+    ask.add_argument("ticket_id")
+    ask.add_argument("question")
+    ask.add_argument("--json", action="store_true", help="Print validated JSON only")
+
+    manual = sub.add_parser("manual", help="PDF manual library")
+    manual_sub = manual.add_subparsers(dest="manual_cmd", required=True)
+    imp = manual_sub.add_parser("import", help="Import one PDF into the library")
+    imp.add_argument("pdf")
+    imp.add_argument("--product", dest="product_tag", help="e.g. xt_via, live_production")
+    imp.add_argument("--title", help="Display title (default: file stem)")
+    manual_sub.add_parser("list", help="List imported manuals")
+    srch = manual_sub.add_parser("search", help="Full-text search manuals (FTS5)")
+    srch.add_argument("query")
+    srch.add_argument("--product", dest="product_tag", help="Filter by product tag")
+    srch.add_argument("--limit", type=int, default=20)
 
     return parser
 
@@ -67,6 +87,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "ticket":
         return _ticket_command(cfg, args)
+    if args.command == "manual":
+        return _manual_command(cfg, args)
     return 1
 
 
@@ -110,7 +132,69 @@ def _ticket_command(cfg, args) -> int:
             attached = archives.list_for_ticket(tid)
             print(format_ticket_show(ticket, attached, cfg))
             return 0
+        if args.ticket_cmd == "ask":
+            tid = TicketId(args.ticket_id)
+            if tickets.get(tid) is None:
+                print(f"fault_desk: unknown ticket {tid}", file=sys.stderr)
+                return 1
+            manuals = ManualStore(cfg.db_path, cfg.manuals_dir)
+            try:
+                answer, chunks = ask_ticket(
+                    cfg,
+                    tid,
+                    args.question,
+                    manual_store=manuals,
+                    archive_store=archives,
+                )
+            except AskError as exc:
+                print(f"fault_desk: {exc}", file=sys.stderr)
+                return 1
+            finally:
+                manuals.close()
+            if args.json:
+                print(answer_to_json(answer))
+            else:
+                print(format_answer_human(answer, chunks))
+            return 0
     finally:
         tickets.close()
         archives.close()
+    return 1
+
+
+def _manual_command(cfg, args) -> int:
+    store = ManualStore(cfg.db_path, cfg.manuals_dir)
+    try:
+        if args.manual_cmd == "import":
+            try:
+                doc = store.import_pdf(
+                    absolute_path(args.pdf),
+                    title=args.title,
+                    product_tag=args.product_tag,
+                )
+            except (FileNotFoundError, ManualExtractError) as exc:
+                print(f"fault_desk: {exc}", file=sys.stderr)
+                return 1
+            print(f"{doc.id}\t{doc.page_count} pages\t{doc.title}")
+            return 0
+        if args.manual_cmd == "list":
+            docs = store.list_documents()
+            if docs:
+                print("id\tproduct\tpages\timported\ttitle")
+            for doc in docs:
+                print(format_manual_row(doc))
+            return 0
+        if args.manual_cmd == "search":
+            hits = store.search(
+                args.query,
+                product_tag=args.product_tag,
+                limit=max(1, args.limit),
+            )
+            if hits:
+                print("manual_id\tpage\tproduct\ttitle\tsnippet")
+            for hit in hits:
+                print(format_search_hit(hit))
+            return 0
+    finally:
+        store.close()
     return 1
