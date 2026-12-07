@@ -8,6 +8,8 @@ import sys
 from fault_desk.archives.store import ArchiveStore
 from fault_desk.config import ConfigError, absolute_path, init_workspace, load_config
 from fault_desk.doctor import format_json, format_report, overall_exit_code, run_checks
+from fault_desk.tickets.display import format_ticket_list_row, format_ticket_show
+from fault_desk.tickets.models import TicketId
 from fault_desk.tickets.store import TicketStore
 
 
@@ -34,6 +36,10 @@ def build_parser() -> argparse.ArgumentParser:
     attach.add_argument("ticket_id")
     attach.add_argument("file")
     attach.add_argument("--product", dest="product_tag", help="e.g. xt_via, live_production")
+
+    ticket_sub.add_parser("list", help="List tickets (newest first)")
+    show = ticket_sub.add_parser("show", help="Show one ticket and its archives")
+    show.add_argument("ticket_id")
 
     return parser
 
@@ -77,8 +83,6 @@ def _ticket_command(cfg, args) -> int:
             print(f"{ticket.id}\t{ticket.title}\t{ticket.status.value}")
             return 0
         if args.ticket_cmd == "attach":
-            from fault_desk.tickets.models import TicketId
-
             tid = TicketId(args.ticket_id)
             if tickets.get(tid) is None:
                 print(f"fault_desk: unknown ticket {tid}", file=sys.stderr)
@@ -89,6 +93,22 @@ def _ticket_command(cfg, args) -> int:
                 product_tag=args.product_tag,
             )
             print(f"{record.id}\t{record.sha256[:12]}…\t{record.byte_size} bytes")
+            return 0
+        if args.ticket_cmd == "list":
+            rows = tickets.list_all()
+            if rows:
+                print("id\tstatus\tcreated\tinc\ttitle")
+            for ticket in rows:
+                print(format_ticket_list_row(ticket))
+            return 0
+        if args.ticket_cmd == "show":
+            tid = TicketId(args.ticket_id)
+            ticket = tickets.get(tid)
+            if ticket is None:
+                print(f"fault_desk: unknown ticket {tid}", file=sys.stderr)
+                return 1
+            attached = archives.list_for_ticket(tid)
+            print(format_ticket_show(ticket, attached, cfg))
             return 0
     finally:
         tickets.close()

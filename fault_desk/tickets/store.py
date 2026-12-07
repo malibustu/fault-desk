@@ -81,6 +81,12 @@ class TicketStore:
             return None
         return _row_to_ticket(row)
 
+    def list_all(self) -> list[Ticket]:
+        rows = self._conn.execute(
+            "SELECT * FROM tickets ORDER BY created_at DESC",
+        ).fetchall()
+        return [_row_to_ticket(row) for row in rows]
+
 
 def _row_to_ticket(row: sqlite3.Row) -> Ticket:
     created = datetime.fromisoformat(row["created_at"])
