@@ -9,8 +9,10 @@
 | `python3 -m fault_desk init` | Create `fault-desk.json` and `data/` tree |
 | `make doctor` | RAM, disk, SQLite, optional Ollama |
 | `make test` | Unit tests |
-| `ticket create` | New engineering ticket |
+| `ticket create` | New engineering ticket (`--inc`, `--sys-id`) |
 | `ticket attach` | Copy file into archive store |
+| `ticket list` | All tickets, newest first |
+| `ticket show <id>` | Details, ServiceNow URL if `sys_id` set, archives |
 
 ### Config (`fault-desk.json`)
 - `data_root` — portable path (copy whole tree to VM)
