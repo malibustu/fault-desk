@@ -1,0 +1,96 @@
+"""CLI for init, doctor, and ticket stubs."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+
+from fault_desk.archives.store import ArchiveStore
+from fault_desk.config import ConfigError, absolute_path, init_workspace, load_config
+from fault_desk.doctor import format_json, format_report, overall_exit_code, run_checks
+from fault_desk.tickets.store import TicketStore
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="python3 -m fault_desk",
+        description="Offline fault desk scaffold (Block 0).",
+    )
+    parser.add_argument("--config", default="fault-desk.json", help="Path to fault-desk.json")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("init", help="Create data dirs and default config")
+    doc = sub.add_parser("doctor", help="Check Mac/VM readiness (Ollama optional)")
+    doc.add_argument("--json", action="store_true", help="Machine-readable output")
+
+    ticket = sub.add_parser("ticket", help="Ticket helpers (stub)")
+    ticket_sub = ticket.add_subparsers(dest="ticket_cmd", required=True)
+    create = ticket_sub.add_parser("create", help="Create a ticket")
+    create.add_argument("title")
+    create.add_argument("--inc", dest="servicenow_inc", help="ServiceNow INC number")
+    create.add_argument("--sys-id", dest="servicenow_sys_id", help="ServiceNow sys_id")
+
+    attach = ticket_sub.add_parser("attach", help="Attach a file to a ticket")
+    attach.add_argument("ticket_id")
+    attach.add_argument("file")
+    attach.add_argument("--product", dest="product_tag", help="e.g. xt_via, live_production")
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    config_path = absolute_path(args.config)
+
+    if args.command == "init":
+        cfg = init_workspace(config_path)
+        print(f"Initialized {config_path} → data root {cfg.data_root}")
+        return 0
+
+    try:
+        cfg = load_config(config_path)
+    except ConfigError as exc:
+        print(f"fault_desk: {exc}", file=sys.stderr)
+        return 1
+
+    if args.command == "doctor":
+        results = run_checks(cfg)
+        print(format_json(results) if args.json else format_report(results))
+        return overall_exit_code(results)
+
+    if args.command == "ticket":
+        return _ticket_command(cfg, args)
+    return 1
+
+
+def _ticket_command(cfg, args) -> int:
+    tickets = TicketStore(cfg.db_path)
+    archives = ArchiveStore(cfg.db_path, cfg.archives_dir)
+    try:
+        if args.ticket_cmd == "create":
+            ticket = tickets.create(
+                args.title,
+                servicenow_inc=args.servicenow_inc,
+                servicenow_sys_id=args.servicenow_sys_id,
+            )
+            print(f"{ticket.id}\t{ticket.title}\t{ticket.status.value}")
+            return 0
+        if args.ticket_cmd == "attach":
+            from fault_desk.tickets.models import TicketId
+
+            tid = TicketId(args.ticket_id)
+            if tickets.get(tid) is None:
+                print(f"fault_desk: unknown ticket {tid}", file=sys.stderr)
+                return 1
+            record = archives.register_file(
+                tid,
+                absolute_path(args.file),
+                product_tag=args.product_tag,
+            )
+            print(f"{record.id}\t{record.sha256[:12]}…\t{record.byte_size} bytes")
+            return 0
+    finally:
+        tickets.close()
+        archives.close()
+    return 1

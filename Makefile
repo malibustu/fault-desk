@@ -1,0 +1,12 @@
+# fault_desk — local evidence desk for broadcast kit (token-free).
+.PHONY: setup run test clean doctor
+setup:
+	@bash scripts/run.sh setup
+run:
+	@bash scripts/run.sh run
+test:
+	@bash scripts/run.sh test
+clean:
+	@bash scripts/run.sh clean
+doctor:
+	@bash scripts/doctor.sh

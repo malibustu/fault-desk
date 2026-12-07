@@ -1,0 +1,25 @@
+# fault_desk manual
+
+## Block 0 (current)
+
+### Commands
+| Command | Purpose |
+|---------|---------|
+| `make setup` | Python venv + pytest |
+| `python3 -m fault_desk init` | Create `fault-desk.json` and `data/` tree |
+| `make doctor` | RAM, disk, SQLite, optional Ollama |
+| `make test` | Unit tests |
+| `ticket create` | New engineering ticket |
+| `ticket attach` | Copy file into archive store |
+
+### Config (`fault-desk.json`)
+- `data_root` — portable path (copy whole tree to VM)
+- `ollama_host` — local inference endpoint
+- `postgres_dsn` — optional, later block
+- `offline` — skip Ollama HTTP check
+
+### Mac → server migration (preview)
+1. Stop app
+2. Copy `data/` and `fault-desk.json`
+3. Install Ollama + pull same model tags on server
+4. Run `make doctor`

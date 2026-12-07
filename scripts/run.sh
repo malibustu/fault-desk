@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Usage: scripts/run.sh [setup|run|test|clean]
+set -u
+cd "$(dirname "$0")/.." || exit 1
+export PYTHONPATH="$(pwd)${PYTHONPATH:+:$PYTHONPATH}"
+export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
+[ -f .env ] && set -a && . ./.env && set +a
+[ -f .venv/bin/activate ] && . .venv/bin/activate
+
+do_setup() {
+  if python3 -m venv .venv 2>/dev/null; then
+    # shellcheck source=/dev/null
+    . .venv/bin/activate
+    pip install -q pytest
+  else
+    echo "venv unavailable; installing pytest for current user"
+    pip install -q --user pytest
+  fi
+}
+
+do_run() {
+  python3 -m fault_desk doctor
+}
+
+do_test() {
+  python3 -m pytest tests -q
+}
+
+do_clean() {
+  rm -rf .pytest_cache tests/.test_workspace outputs
+  echo "Removed pytest cache and test workspaces (not data/)."
+}
+
+cmd="${1:-run}"
+"do_$cmd"
+status=$?
+exit "$status"
