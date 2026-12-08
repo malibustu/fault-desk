@@ -46,6 +46,13 @@ def page(
     pre, .mono {{ font-family: ui-monospace, monospace; font-size: 0.85rem; white-space: pre-wrap; }}
     .hypothesis {{ margin: 0.5rem 0; }}
     .cite {{ color: #444; font-size: 0.85rem; }}
+    .chat-turn {{ margin: 1rem 0; padding: 0.75rem; background: #fafafa; border-radius: 6px; }}
+    .chat-q {{ margin: 0 0 0.5rem; }}
+    .chat-a {{ margin: 0; }}
+    .product-group {{ margin: 1rem 0; }}
+    .manual-row {{ margin: 0.25rem 0; }}
+    .reader {{ border: 1px solid #ddd; padding: 1rem; max-height: 28rem; overflow: auto; background: #fff; }}
+    .page-nav {{ margin: 0.75rem 0; }}
   </style>
 </head>
 <body>

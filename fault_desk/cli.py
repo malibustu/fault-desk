@@ -161,7 +161,7 @@ def _ticket_command(cfg, args) -> int:
             print(f"{record.id}\t{record.sha256[:12]}…\t{record.byte_size} bytes")
             log_index = LogEventStore(cfg.db_path)
             try:
-                summary = log_index.index_archive(record)
+                summary = log_index.index_archive(record, product_tags=cfg.product_tags)
             finally:
                 log_index.close()
             if summary.event_count:
@@ -269,7 +269,7 @@ def _ticket_command(cfg, args) -> int:
             try:
                 total_events = 0
                 for record in attached:
-                    summary = log_index.index_archive(record)
+                    summary = log_index.index_archive(record, product_tags=cfg.product_tags)
                     total_events += summary.event_count
             finally:
                 log_index.close()

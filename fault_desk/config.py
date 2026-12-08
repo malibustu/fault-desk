@@ -6,8 +6,10 @@ import json
 import platform
 import subprocess
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
+
+from fault_desk.products import DEFAULT_PRODUCT_TAGS, parse_product_tags
 
 
 class ConfigError(Exception):
@@ -27,6 +29,8 @@ class DeskConfig:
     ollama_model: str = "llama3.1:8b"
     desk_ref_prefix: str = "FD"
     admin_secret: str | None = None
+    product_tags: tuple[str, ...] = DEFAULT_PRODUCT_TAGS
+    config_file: Path | None = None
 
     @property
     def archives_dir(self) -> Path:
@@ -109,6 +113,8 @@ def load_config(path: Path | None = None) -> DeskConfig:
         ollama_model=parsed.ollama_model,
         desk_ref_prefix=(parsed.desk_ref_prefix or "FD").strip().upper() or "FD",
         admin_secret=admin_secret,
+        product_tags=parse_product_tags(raw.get("product_tags")),
+        config_file=cfg_path,
     )
 
 
@@ -126,6 +132,7 @@ def init_workspace(path: Path | None = None) -> DeskConfig:
         "ollama_model": "llama3.1:8b",
         "desk_ref_prefix": "FD",
         "admin_secret": None,
+        "product_tags": list(parse_product_tags(None)),
     }
     cfg_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     cfg = load_config(cfg_path)

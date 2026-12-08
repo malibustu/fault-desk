@@ -16,16 +16,16 @@ from fault_desk.doctor import format_report, run_checks
 from fault_desk.manuals.extract import ManualExtractError
 from fault_desk.manuals.store import ManualStore
 from fault_desk.parsers.index_store import LogEventStore
-from fault_desk.rag.ask import AskError, ask_ticket, format_answer_human
+from fault_desk.rag.ask import AskError, ask_ticket
 from fault_desk.servicenow import incident_url
 from fault_desk.servicenow_work_note import format_work_note
 from fault_desk.tickets.models import Ticket
 from fault_desk.tickets.resolve import resolve_ticket_id
+from fault_desk.products import add_product_tag, product_options_html
 from fault_desk.tickets.store import TicketStore
 from fault_desk.web.layout import page
 from fault_desk.web.multipart import parse_multipart
-
-_PRODUCT_TAGS = ("xt_via", "live_production", "xsquare", "ipdirector", "evs", "map")
+from fault_desk.web.render import render_chat_thread
 
 
 @dataclass(frozen=True)
@@ -93,9 +93,16 @@ def dispatch(
         if action == "work-note" and method == "GET":
             return _ticket_work_note(cfg, slug)
 
-    if parts == ["manuals"]:
-        if method == "GET":
-            return _manuals_search(cfg, _first(params, "q"))
+    if parts and parts[0] == "manuals":
+        if len(parts) == 1 and method == "GET":
+            return _manuals_browse(
+                cfg,
+                query=_first(params, "q"),
+                product=_first(params, "product"),
+            )
+        if len(parts) == 3 and parts[1] == "read" and method == "GET":
+            page_no = int(_first(params, "page") or "1")
+            return _manual_read(cfg, parts[2], page_no)
         return HttpResponse.html(_method_not_allowed(), status=HTTPStatus.METHOD_NOT_ALLOWED)
 
     if parts and parts[0] == "admin":
@@ -113,6 +120,9 @@ def dispatch(
         if parts == ["admin", "manual", "import"] and method == "POST":
             fields, files = _form_body(headers, body)
             return _admin_manual_import(cfg, fields, files)
+        if parts == ["admin", "products", "add"] and method == "POST":
+            fields, _ = _form_body(headers, body)
+            return _admin_add_product(cfg, fields)
         if len(parts) == 4 and parts[1] == "tickets" and parts[3] == "share" and method == "POST":
             return _admin_share(cfg, parts[2], headers)
         if len(parts) == 4 and parts[1] == "tickets" and parts[3] == "reindex" and method == "POST":
@@ -191,14 +201,13 @@ def _ticket_detail(cfg: DeskConfig, slug: str, message: str | None) -> HttpRespo
             f"<li>{html.escape(record.original_name)} "
             f"({record.byte_size} B, {html.escape(record.product_tag or '')}, parsed_lines={n})</li>"
         )
-    product_opts = "".join(
-        f'<option value="{html.escape(tag)}">{html.escape(tag)}</option>' for tag in _PRODUCT_TAGS
-    )
-    ask_block = ""
-    flash = message
-    if message and message.startswith("ask:"):
-        ask_block = f'<div class="card"><h2>Last ask</h2><pre>{html.escape(message[4:])}</pre></div>'
-        flash = None
+    product_opts = product_options_html(cfg.product_tags, blank_label="(generic parser)")
+    asks = AskStore(cfg.db_path)
+    try:
+        chat_records = asks.list_for_ticket_chronological(ticket.id)
+    finally:
+        asks.close()
+    chat_html = render_chat_thread(chat_records, {})
 
     content = f"""<h1>{html.escape(ticket.desk_ref or '')} — {html.escape(ticket.title)}</h1>
 <p class="meta">Status: {ticket.status.value} · id: <span class="mono">{html.escape(ticket.id)}</span></p>
@@ -216,14 +225,14 @@ def _ticket_detail(cfg: DeskConfig, slug: str, message: str | None) -> HttpRespo
   </label>
   <button type="submit">Upload</button>
 </form>
+{chat_html}
 <h2>Ask (Ollama)</h2>
 <form method="post" action="/tickets/{html.escape(slug)}/ask">
   <label>Question <textarea name="question" required></textarea></label>
   <button type="submit">Ask</button>
 </form>
-<p><a href="/tickets/{html.escape(slug)}/work-note">Latest work note (copy)</a></p>
-{ask_block}"""
-    return HttpResponse.html(page(ticket.desk_ref or "Ticket", content, nav="support", message=flash))
+<p><a href="/tickets/{html.escape(slug)}/work-note">Latest work note (copy)</a></p>"""
+    return HttpResponse.html(page(ticket.desk_ref or "Ticket", content, nav="support", message=message))
 
 
 def _ticket_attach(
@@ -252,7 +261,7 @@ def _ticket_attach(
                 path,
                 product_tag=product_tag,
             )
-            summary = log_index.index_archive(record)
+            summary = log_index.index_archive(record, product_tags=cfg.product_tags)
         msg = f"Attached {filename}"
         if summary.event_count:
             msg += f" ({summary.event_count} lines indexed)"
@@ -290,11 +299,7 @@ def _ticket_ask(cfg: DeskConfig, slug: str, fields: dict[str, str]) -> HttpRespo
         manuals.close()
         archives.close()
         tickets.close()
-    text = format_answer_human(answer, chunks)
-    encoded = urllib.parse.quote("ask:" + text)
-    if len(encoded) > 1500:
-        return _ticket_detail(cfg, slug, f"Ask saved. View work note or run CLI for full text.")
-    return HttpResponse.redirect(f"/tickets/{slug}?msg={encoded}")
+    return HttpResponse.redirect(f"/tickets/{slug}#chat")
 
 
 def _ticket_work_note(cfg: DeskConfig, slug: str) -> HttpResponse:
@@ -316,30 +321,96 @@ def _ticket_work_note(cfg: DeskConfig, slug: str) -> HttpResponse:
     return HttpResponse.html(page("Work note", content, nav="support"))
 
 
-def _manuals_search(cfg: DeskConfig, query: str | None) -> HttpResponse:
+def _manuals_browse(cfg: DeskConfig, *, query: str | None, product: str | None) -> HttpResponse:
     store = ManualStore(cfg.db_path, cfg.manuals_dir)
     try:
-        hits = store.search(query, limit=25) if query else []
-        docs = store.list_documents()
+        docs = store.list_documents_sorted()
+        if product:
+            docs = [d for d in docs if (d.product_tag or "") == product]
+        hits = (
+            store.search(query, product_tag=product or None, limit=30)
+            if query
+            else []
+        )
     finally:
         store.close()
-    rows = []
-    for hit in hits:
-        rows.append(
-            f"<li><strong>{html.escape(hit.title)}</strong> p.{hit.page_number} "
-            f"— {html.escape(hit.snippet[:200])}</li>"
+    grouped: dict[str, list] = {}
+    for doc in docs:
+        key = doc.product_tag or "(uncategorised)"
+        grouped.setdefault(key, []).append(doc)
+    catalog_parts = []
+    for product_name in sorted(grouped.keys(), key=lambda s: s.lower()):
+        rows = grouped[product_name]
+        lines = []
+        for doc in rows:
+            link = f"/manuals/read/{html.escape(doc.id)}?page=1"
+            lines.append(
+                f'<div class="manual-row"><a href="{link}">{html.escape(doc.title)}</a> '
+                f'<span class="meta">({doc.page_count} pages)</span></div>'
+            )
+        catalog_parts.append(
+            f'<div class="product-group"><h2>{html.escape(product_name)}</h2>{"".join(lines)}</div>'
         )
-    lib = ", ".join(html.escape(d.title) for d in docs[:20])
-    if len(docs) > 20:
-        lib += f" … ({len(docs)} total)"
+    hit_lines = []
+    for hit in hits:
+        link = f"/manuals/read/{html.escape(hit.manual_id)}?page={hit.page_number}"
+        hit_lines.append(
+            f'<li><a href="{link}"><strong>{html.escape(hit.title)}</strong></a> '
+            f"p.{hit.page_number} — {html.escape(hit.snippet[:220])}</li>"
+        )
+    search_block = (
+        f"<h2>Search results</h2><ul>{''.join(hit_lines)}</ul>"
+        if query
+        else ""
+    )
     content = f"""<h1>Manual library</h1>
-<p class="meta">Imported: {lib or '(none)'}</p>
+<p class="meta"><a href="/admin">Admin</a> — import PDFs with a document name and product.</p>
 <form method="get" action="/manuals">
   <label>Search <input type="text" name="q" value="{html.escape(query or '')}"></label>
+  <label>Product filter
+    <select name="product">
+      {product_options_html(cfg.product_tags, blank_label="All products", selected=product or "")}
+    </select>
+  </label>
   <button type="submit">Search</button>
 </form>
-<ul>{''.join(rows) if rows else '<li>No hits</li>' if query else '<li>Enter a query</li>'}</ul>"""
+{search_block}
+<h2>By product</h2>
+{''.join(catalog_parts) if catalog_parts else '<p class="meta">No manuals imported yet.</p>'}
+"""
     return HttpResponse.html(page("Manuals", content, nav="manuals"))
+
+
+def _manual_read(cfg: DeskConfig, manual_id: str, page_number: int) -> HttpResponse:
+    store = ManualStore(cfg.db_path, cfg.manuals_dir)
+    try:
+        doc = store.get_document(manual_id)
+        if doc is None:
+            return HttpResponse.html(_not_found(), status=HTTPStatus.NOT_FOUND)
+        pages = store.list_page_numbers(manual_id)
+        if not pages:
+            pages = list(range(1, doc.page_count + 1))
+        if page_number not in pages:
+            page_number = pages[0] if pages else 1
+        body = store.page_excerpt(manual_id, page_number, max_chars=12000)
+        idx = pages.index(page_number)
+        prev_link = ""
+        next_link = ""
+        if idx > 0:
+            p = pages[idx - 1]
+            prev_link = f'<a href="/manuals/read/{html.escape(manual_id)}?page={p}">← Page {p}</a>'
+        if idx < len(pages) - 1:
+            n = pages[idx + 1]
+            next_link = f'<a href="/manuals/read/{html.escape(manual_id)}?page={n}">Page {n} →</a>'
+    finally:
+        store.close()
+    product = html.escape(doc.product_tag or "(none)")
+    content = f"""<h1>{html.escape(doc.title)}</h1>
+<p class="meta">Product: {product} · Page {page_number} of {doc.page_count}</p>
+<div class="page-nav">{prev_link} {next_link}</div>
+<div class="reader"><pre>{html.escape(body)}</pre></div>
+<p><a href="/manuals">← Library</a></p>"""
+    return HttpResponse.html(page(doc.title, content, nav="manuals"))
 
 
 def _admin_home(cfg: DeskConfig, message: str | None = None) -> HttpResponse:
@@ -349,15 +420,20 @@ def _admin_home(cfg: DeskConfig, message: str | None = None) -> HttpResponse:
 </ul>
 <h2>Import manual (PDF)</h2>
 <form method="post" action="/admin/manual/import" enctype="multipart/form-data">
-  <label>PDF <input type="file" name="pdf" accept=".pdf" required></label>
-  <label>Title <input type="text" name="title"></label>
+  <label>Document name <input type="text" name="title" required placeholder="e.g. XT-Via ingest guide"></label>
+  <label>PDF file <input type="file" name="pdf" accept=".pdf" required></label>
   <label>Product
-    <select name="product_tag">
-      <option value=""></option>
-      {"".join(f'<option value="{t}">{t}</option>' for t in _PRODUCT_TAGS)}
+    <select name="product_tag" required>
+      {product_options_html(cfg.product_tags, blank_label=None)}
     </select>
   </label>
   <button type="submit">Import</button>
+</form>
+<h2>Product list</h2>
+<p class="meta">Current: {html.escape(", ".join(cfg.product_tags))}</p>
+<form method="post" action="/admin/products/add">
+  <label>New product tag <input type="text" name="product_tag" required placeholder="e.g. xstudio"></label>
+  <button type="submit">Add product</button>
 </form>
 <p class="meta">Config: data_root={html.escape(str(cfg.data_root))}, model={html.escape(cfg.ollama_model)}</p>"""
     tickets = TicketStore(cfg.db_path, desk_ref_prefix=cfg.desk_ref_prefix)
@@ -385,14 +461,33 @@ def _admin_doctor(cfg: DeskConfig) -> HttpResponse:
     return HttpResponse.html(page("Doctor", content, nav="admin"))
 
 
+def _admin_add_product(cfg: DeskConfig, fields: dict[str, str]) -> HttpResponse:
+    raw = fields.get("product_tag") or ""
+    config_file = cfg.config_file
+    if config_file is None:
+        return HttpResponse.redirect("/admin?msg=" + urllib.parse.quote("No config file path"))
+    try:
+        add_product_tag(config_file, raw)
+        msg = f"Added product {raw.strip()}"
+    except ValueError as exc:
+        msg = str(exc)
+    return HttpResponse.redirect("/admin?msg=" + urllib.parse.quote(msg))
+
+
 def _admin_manual_import(
     cfg: DeskConfig,
     fields: dict[str, str],
     files: dict[str, tuple[str, bytes]],
 ) -> HttpResponse:
     upload = files.get("pdf")
+    title = (fields.get("title") or "").strip()
+    product_tag = _empty_none(fields.get("product_tag"))
     if upload is None:
         return HttpResponse.redirect("/admin?msg=" + urllib.parse.quote("No PDF"))
+    if not title:
+        return HttpResponse.redirect("/admin?msg=" + urllib.parse.quote("Document name required"))
+    if not product_tag:
+        return HttpResponse.redirect("/admin?msg=" + urllib.parse.quote("Product required"))
     filename, data = upload
     store = ManualStore(cfg.db_path, cfg.manuals_dir)
     try:
@@ -401,8 +496,8 @@ def _admin_manual_import(
             path.write_bytes(data)
             doc = store.import_pdf(
                 path,
-                title=_empty_none(fields.get("title")),
-                product_tag=_empty_none(fields.get("product_tag")),
+                title=title,
+                product_tag=product_tag,
             )
         msg = f"Imported {doc.title} ({doc.page_count} pages)"
     except (FileNotFoundError, ManualExtractError) as exc:
@@ -438,7 +533,10 @@ def _admin_reindex(cfg: DeskConfig, slug: str) -> HttpResponse:
     try:
         total = 0
         for record in archives:
-            total += log_index.index_archive(record).event_count
+            total += log_index.index_archive(
+                record,
+                product_tags=cfg.product_tags,
+            ).event_count
     finally:
         log_index.close()
     return HttpResponse.redirect("/admin?msg=" + urllib.parse.quote(f"Reindexed {total} events"))
