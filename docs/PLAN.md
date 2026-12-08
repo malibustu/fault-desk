@@ -9,5 +9,5 @@
 | 4 | Vendor read-only view | done | |
 | 5 | ServiceNow copy summary | done (review) | |
 | 6 | EVS log parser plugins | done (review) | |
-| 7 | Local desk ticket reference + pilot UAT | todo | |
+| 7 | Local desk ticket reference + pilot UAT | done (review) | |
 | — | ServiceNow REST API | deferred | After block 7; SNOW team external request |

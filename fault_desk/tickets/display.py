@@ -11,7 +11,8 @@ from fault_desk.tickets.models import Ticket
 def format_ticket_list_row(ticket: Ticket) -> str:
     created = ticket.created_at.strftime("%Y-%m-%d %H:%M UTC")
     inc = ticket.servicenow_inc or ""
-    return f"{ticket.id}\t{ticket.status.value}\t{created}\t{inc}\t{ticket.title}"
+    ref = ticket.desk_ref or ""
+    return f"{ref}\t{ticket.id}\t{ticket.status.value}\t{created}\t{inc}\t{ticket.title}"
 
 
 def format_ticket_show(
@@ -22,6 +23,7 @@ def format_ticket_show(
     parsed_event_counts: dict[str, int] | None = None,
 ) -> str:
     lines = [
+        f"desk_ref: {ticket.desk_ref or '(pending)'}",
         f"id: {ticket.id}",
         f"title: {ticket.title}",
         f"status: {ticket.status.value}",

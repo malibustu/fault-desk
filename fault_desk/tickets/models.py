@@ -28,6 +28,7 @@ class Ticket:
     title: str
     status: TicketStatus
     created_at: datetime
+    desk_ref: str | None = None
     servicenow_inc: str | None = None
     servicenow_sys_id: str | None = None
     owner: str | None = None
