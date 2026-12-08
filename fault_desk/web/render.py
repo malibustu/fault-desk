@@ -11,7 +11,7 @@ from fault_desk.rag.schema import AskAnswer
 
 def render_chat_thread(records: list[AskRecord], chunks_by_ask: dict[str, list[EvidenceChunk]]) -> str:
     if not records:
-        return '<p class="meta" id="chat">No questions yet — use the form below.</p>'
+        return '<p class="meta" id="chat">No analysis yet — ask a question below to start the conversation.</p>'
     blocks: list[str] = ['<div id="chat">', "<h2>Conversation</h2>"]
     for record in records:
         created = record.created_at.strftime("%Y-%m-%d %H:%M UTC")

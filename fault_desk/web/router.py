@@ -148,22 +148,23 @@ def _ticket_list(cfg: DeskConfig, message: str | None) -> HttpResponse:
             f"<td>{title}</td><td>{inc}</td><td>{ticket.status.value}</td></tr>"
         )
     table = (
-        "<table><thead><tr><th>Desk ref</th><th>Title</th><th>INC</th><th>Status</th></tr></thead>"
-        f"<tbody>{''.join(body_rows) if body_rows else '<tr><td colspan=4>No tickets</td></tr>'}</tbody></table>"
+        '<table class="data"><thead><tr><th>Desk ref</th><th>Title</th><th>INC</th><th>Status</th></tr></thead>'
+        f'<tbody>{"".join(body_rows) if body_rows else "<tr><td colspan=4>No tickets yet</td></tr>"}</tbody></table>'
     )
     content = f"""<h1>Tickets</h1>
-<p><a href="/tickets/new">New ticket</a></p>
+<p class="meta">Engineering investigations with evidence and local AI hypotheses.</p>
+<div class="toolbar"><a class="btn btn-primary" href="/tickets/new">New ticket</a></div>
 {table}"""
     return HttpResponse.html(page("Tickets", content, nav="support", message=message))
 
 
 def _ticket_new_form() -> HttpResponse:
     content = """<h1>New ticket</h1>
-<form method="post" action="/tickets/new">
-  <label>Title <input type="text" name="title" required></label>
-  <label>ServiceNow INC <input type="text" name="servicenow_inc"></label>
+<form class="form-panel" method="post" action="/tickets/new">
+  <label>Summary title <input type="text" name="title" required placeholder="Short issue summary"></label>
+  <label>ServiceNow INC <input type="text" name="servicenow_inc" placeholder="INC0012345"></label>
   <label>ServiceNow sys_id <input type="text" name="servicenow_sys_id"></label>
-  <button type="submit">Create</button>
+  <button class="btn btn-primary" type="submit">Create ticket</button>
 </form>"""
     return HttpResponse.html(page("New ticket", content, nav="support"))
 
@@ -215,23 +216,22 @@ def _ticket_detail(cfg: DeskConfig, slug: str, message: str | None) -> HttpRespo
 <h2>Uploaded evidence</h2>
 <ul>{''.join(archive_lines) if archive_lines else '<li>None yet</li>'}</ul>
 <h2>Attach log</h2>
-<form method="post" action="/tickets/{html.escape(slug)}/attach" enctype="multipart/form-data">
-  <label>File <input type="file" name="file" required></label>
+<form class="form-panel" method="post" action="/tickets/{html.escape(slug)}/attach" enctype="multipart/form-data">
+  <label>Log file <input type="file" name="file" required></label>
   <label>Product
     <select name="product_tag">
-      <option value="">(generic parser)</option>
       {product_opts}
     </select>
   </label>
-  <button type="submit">Upload</button>
+  <button class="btn btn-primary" type="submit">Upload &amp; index</button>
 </form>
 {chat_html}
-<h2>Ask (Ollama)</h2>
-<form method="post" action="/tickets/{html.escape(slug)}/ask">
-  <label>Question <textarea name="question" required></textarea></label>
-  <button type="submit">Ask</button>
+<h2>Ask</h2>
+<form class="form-panel" method="post" action="/tickets/{html.escape(slug)}/ask">
+  <label>Question <textarea name="question" required placeholder="What failed and when?"></textarea></label>
+  <button class="btn btn-primary" type="submit">Run analysis</button>
 </form>
-<p><a href="/tickets/{html.escape(slug)}/work-note">Latest work note (copy)</a></p>"""
+<p class="toolbar"><a class="btn btn-secondary" href="/tickets/{html.escape(slug)}/work-note">Copy work note</a></p>"""
     return HttpResponse.html(page(ticket.desk_ref or "Ticket", content, nav="support", message=message))
 
 
@@ -316,8 +316,8 @@ def _ticket_work_note(cfg: DeskConfig, slug: str) -> HttpResponse:
     finally:
         store.close()
     content = f"""<h1>ServiceNow work note</h1>
-<textarea readonly rows="18" style="width:100%;max-width:40rem">{html.escape(note)}</textarea>
-<p><a href="/tickets/{html.escape(slug)}">Back to ticket</a></p>"""
+<textarea readonly rows="18" style="width:100%">{html.escape(note)}</textarea>
+<p class="toolbar"><a class="btn btn-secondary" href="/tickets/{html.escape(slug)}">Back to ticket</a></p>"""
     return HttpResponse.html(page("Work note", content, nav="support"))
 
 
@@ -364,15 +364,15 @@ def _manuals_browse(cfg: DeskConfig, *, query: str | None, product: str | None) 
         else ""
     )
     content = f"""<h1>Manual library</h1>
-<p class="meta"><a href="/admin">Admin</a> — import PDFs with a document name and product.</p>
-<form method="get" action="/manuals">
-  <label>Search <input type="text" name="q" value="{html.escape(query or '')}"></label>
+<p class="meta">Titles come from the PDF file name or embedded document title — not nicknames.</p>
+<form class="form-panel" method="get" action="/manuals">
+  <label>Search <input type="text" name="q" value="{html.escape(query or '')}" placeholder="Codec, ingest, error code…"></label>
   <label>Product filter
     <select name="product">
       {product_options_html(cfg.product_tags, blank_label="All products", selected=product or "")}
     </select>
   </label>
-  <button type="submit">Search</button>
+  <button class="btn btn-primary" type="submit">Search library</button>
 </form>
 {search_block}
 <h2>By product</h2>
@@ -409,33 +409,31 @@ def _manual_read(cfg: DeskConfig, manual_id: str, page_number: int) -> HttpRespo
 <p class="meta">Product: {product} · Page {page_number} of {doc.page_count}</p>
 <div class="page-nav">{prev_link} {next_link}</div>
 <div class="reader"><pre>{html.escape(body)}</pre></div>
-<p><a href="/manuals">← Library</a></p>"""
+<p class="toolbar"><a class="btn btn-secondary" href="/manuals">← Library</a></p>"""
     return HttpResponse.html(page(doc.title, content, nav="manuals"))
 
 
 def _admin_home(cfg: DeskConfig, message: str | None = None) -> HttpResponse:
-    content = f"""<h1>Admin</h1>
-<ul>
-  <li><a href="/admin/doctor">Doctor / environment</a></li>
-</ul>
+    content = f"""<h1>Administration</h1>
+<p class="toolbar"><a class="btn btn-secondary" href="/admin/doctor">Environment doctor</a></p>
 <h2>Import manual (PDF)</h2>
-<form method="post" action="/admin/manual/import" enctype="multipart/form-data">
-  <label>Document name <input type="text" name="title" required placeholder="e.g. XT-Via ingest guide"></label>
+<p class="meta">Display name is taken from the PDF metadata or original file name.</p>
+<form class="form-panel" method="post" action="/admin/manual/import" enctype="multipart/form-data">
   <label>PDF file <input type="file" name="pdf" accept=".pdf" required></label>
   <label>Product
     <select name="product_tag" required>
       {product_options_html(cfg.product_tags, blank_label=None)}
     </select>
   </label>
-  <button type="submit">Import</button>
+  <button class="btn btn-primary" type="submit">Import into library</button>
 </form>
 <h2>Product list</h2>
 <p class="meta">Current: {html.escape(", ".join(cfg.product_tags))}</p>
-<form method="post" action="/admin/products/add">
+<form class="form-panel" method="post" action="/admin/products/add">
   <label>New product tag <input type="text" name="product_tag" required placeholder="e.g. xstudio"></label>
-  <button type="submit">Add product</button>
+  <button class="btn btn-primary" type="submit">Add product</button>
 </form>
-<p class="meta">Config: data_root={html.escape(str(cfg.data_root))}, model={html.escape(cfg.ollama_model)}</p>"""
+<p class="meta">data_root={html.escape(str(cfg.data_root))} · ollama_model={html.escape(cfg.ollama_model)}</p>"""
     tickets = TicketStore(cfg.db_path, desk_ref_prefix=cfg.desk_ref_prefix)
     try:
         rows = tickets.list_all()
@@ -447,9 +445,9 @@ def _admin_home(cfg: DeskConfig, message: str | None = None) -> HttpResponse:
         actions.append(
             f"<li>{html.escape(ticket.desk_ref or '')} "
             f'<form style="display:inline" method="post" action="/admin/tickets/{html.escape(slug)}/reindex">'
-            f'<button type="submit">Reindex logs</button></form> '
+            f'<button class="btn btn-secondary" type="submit">Reindex</button></form> '
             f'<form style="display:inline" method="post" action="/admin/tickets/{html.escape(slug)}/share">'
-            f'<button type="submit">Vendor share link</button></form></li>'
+            f'<button class="btn btn-secondary" type="submit">Vendor link</button></form></li>'
         )
     content += f"<h2>Tickets</h2><ul>{''.join(actions)}</ul>"
     return HttpResponse.html(page("Admin", content, nav="admin", message=message))
@@ -480,12 +478,9 @@ def _admin_manual_import(
     files: dict[str, tuple[str, bytes]],
 ) -> HttpResponse:
     upload = files.get("pdf")
-    title = (fields.get("title") or "").strip()
     product_tag = _empty_none(fields.get("product_tag"))
     if upload is None:
         return HttpResponse.redirect("/admin?msg=" + urllib.parse.quote("No PDF"))
-    if not title:
-        return HttpResponse.redirect("/admin?msg=" + urllib.parse.quote("Document name required"))
     if not product_tag:
         return HttpResponse.redirect("/admin?msg=" + urllib.parse.quote("Product required"))
     filename, data = upload
@@ -494,12 +489,8 @@ def _admin_manual_import(
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / Path(filename).name
             path.write_bytes(data)
-            doc = store.import_pdf(
-                path,
-                title=title,
-                product_tag=product_tag,
-            )
-        msg = f"Imported {doc.title} ({doc.page_count} pages)"
+            doc = store.import_pdf(path, product_tag=product_tag)
+        msg = f'Imported "{doc.title}" ({doc.page_count} pages) under {product_tag}'
     except (FileNotFoundError, ManualExtractError) as exc:
         msg = str(exc)
     finally:
@@ -544,11 +535,11 @@ def _admin_reindex(cfg: DeskConfig, slug: str) -> HttpResponse:
 
 def _admin_login_form(cfg: DeskConfig) -> HttpResponse:
     hint = "Admin key required." if cfg.admin_secret else ""
-    content = f"""<h1>Admin login</h1>
-<p class="meta">{html.escape(hint)}</p>
-<form method="post" action="/admin/login">
-  <label>Key <input type="text" name="key" autocomplete="off"></label>
-  <button type="submit">Continue</button>
+    content = f"""<h1>Admin sign-in</h1>
+<p class="meta">{html.escape(hint or "Enter your local admin key.")}</p>
+<form class="form-panel" method="post" action="/admin/login">
+  <label>Admin key <input type="password" name="key" autocomplete="off"></label>
+  <button class="btn btn-primary" type="submit">Continue</button>
 </form>"""
     return HttpResponse.html(page("Admin", content, nav="admin"))
 

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from fault_desk.asks.store import AskStore
 from fault_desk.config import DeskConfig
-from fault_desk.manuals.store import ManualStore
+from fault_desk.manuals.title import derive_manual_title
 from fault_desk.products import add_product_tag, normalize_product_tag
 from fault_desk.rag.schema import AskAnswer
 from fault_desk.tickets.store import TicketStore
@@ -28,6 +28,20 @@ class Block9Tests(unittest.TestCase):
             self.assertIn("xstudio", tags)
             raw = json.loads(path.read_text())
             self.assertIn("xstudio", raw["product_tags"])
+
+    def test_derive_title_from_filename(self) -> None:
+        try:
+            import pymupdf
+        except ImportError:
+            self.skipTest("pymupdf")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "XT-Via_Operations_Guide.pdf"
+            doc = pymupdf.open()
+            doc.new_page()
+            doc.save(str(path))
+            doc.close()
+            title = derive_manual_title(path)
+            self.assertEqual(title, "XT-Via_Operations_Guide")
 
     def test_ask_chronological_order(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fault_desk.manuals.extract import ManualExtractError, extract_pages
+from fault_desk.manuals.title import derive_manual_title
 from fault_desk.manuals.models import ManualDocument, ManualSearchHit
 
 
@@ -71,7 +72,7 @@ class ManualStore:
         shutil.copy2(source, dest_file)
 
         pages = extract_pages(dest_file)
-        doc_title = title or source.stem
+        doc_title = title.strip() if title and title.strip() else derive_manual_title(source)
         imported_at = datetime.now(timezone.utc)
         record = ManualDocument(
             id=manual_id,
