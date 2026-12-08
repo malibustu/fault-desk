@@ -17,6 +17,7 @@ class TicketStore:
         self._conn = sqlite3.connect(self._db_path)
         self._conn.row_factory = sqlite3.Row
         self._init_schema()
+        self._migrate_schema()
 
     def close(self) -> None:
         self._conn.close()
@@ -34,6 +35,18 @@ class TicketStore:
                 owner TEXT
             )
             """
+        )
+        self._conn.commit()
+
+    def _migrate_schema(self) -> None:
+        columns = {
+            row[1] for row in self._conn.execute("PRAGMA table_info(tickets)").fetchall()
+        }
+        if "vendor_token" not in columns:
+            self._conn.execute("ALTER TABLE tickets ADD COLUMN vendor_token TEXT")
+            self._conn.commit()
+        self._conn.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_tickets_vendor_token ON tickets(vendor_token)"
         )
         self._conn.commit()
 
@@ -87,6 +100,29 @@ class TicketStore:
         ).fetchall()
         return [_row_to_ticket(row) for row in rows]
 
+    def get_by_vendor_token(self, token: str) -> Ticket | None:
+        row = self._conn.execute(
+            "SELECT * FROM tickets WHERE vendor_token = ?",
+            (token,),
+        ).fetchone()
+        if row is None:
+            return None
+        return _row_to_ticket(row)
+
+    def ensure_vendor_token(self, ticket_id: TicketId) -> str:
+        ticket = self.get(ticket_id)
+        if ticket is None:
+            raise KeyError(ticket_id)
+        if ticket.vendor_token:
+            return ticket.vendor_token
+        token = uuid.uuid4().hex
+        self._conn.execute(
+            "UPDATE tickets SET vendor_token = ? WHERE id = ?",
+            (token, ticket_id),
+        )
+        self._conn.commit()
+        return token
+
 
 def _row_to_ticket(row: sqlite3.Row) -> Ticket:
     created = datetime.fromisoformat(row["created_at"])
@@ -98,4 +134,5 @@ def _row_to_ticket(row: sqlite3.Row) -> Ticket:
         servicenow_inc=row["servicenow_inc"],
         servicenow_sys_id=row["servicenow_sys_id"],
         owner=row["owner"],
+        vendor_token=row["vendor_token"] if "vendor_token" in row.keys() else None,
     )

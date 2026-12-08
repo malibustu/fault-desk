@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Run fault_desk with the project venv (pymupdf, pytest deps).
+set -eu
+cd "$(dirname "$0")/.." || exit 1
+export PYTHONPATH="$(pwd)${PYTHONPATH:+:$PYTHONPATH}"
+export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+if [ -f .venv/bin/python ]; then
+  exec .venv/bin/python -m fault_desk "$@"
+fi
+exec python3 -m fault_desk "$@"

@@ -12,6 +12,7 @@ from enum import Enum
 from pathlib import Path
 
 from fault_desk.config import DeskConfig, _memory_gb_hint, platform_summary
+from fault_desk.llm.ollama import OllamaError, list_model_names
 
 
 class CheckLevel(str, Enum):
@@ -91,7 +92,7 @@ def run_checks(cfg: DeskConfig) -> list[CheckResult]:
             CheckResult("ollama", CheckLevel.OK, "OFFLINE: skipped Ollama HTTP check")
         )
     else:
-        results.append(_ollama_check(cfg.ollama_host))
+        results.extend(_ollama_checks(cfg))
 
     return results
 
@@ -116,20 +117,40 @@ def _sqlite_check(db_path: Path) -> CheckResult:
     return CheckResult("sqlite", CheckLevel.OK, str(db_path))
 
 
-def _ollama_check(host: str) -> CheckResult:
-    url = f"{host}/api/tags"
-    req = urllib.request.Request(url, method="GET")
+def _ollama_checks(cfg: DeskConfig) -> list[CheckResult]:
+    host = cfg.ollama_host
     try:
-        with urllib.request.urlopen(req, timeout=2.0) as resp:
-            if resp.status != 200:
-                return CheckResult("ollama", CheckLevel.WARN, f"HTTP {resp.status} from {url}")
-    except urllib.error.URLError as exc:
-        return CheckResult(
-            "ollama",
-            CheckLevel.WARN,
-            f"Not reachable ({exc.reason}). Install Ollama on the Mac and pull a model when ready.",
+        names = list_model_names(host, timeout_s=3.0)
+    except OllamaError as exc:
+        return [
+            CheckResult(
+                "ollama",
+                CheckLevel.WARN,
+                str(exc),
+            )
+        ]
+    results = [
+        CheckResult("ollama", CheckLevel.OK, f"Reachable at {host} ({len(names)} model(s))"),
+    ]
+    if cfg.ollama_model in names:
+        results.append(
+            CheckResult(
+                "ollama_model",
+                CheckLevel.OK,
+                f"Configured model {cfg.ollama_model!r} is available",
+            )
         )
-    return CheckResult("ollama", CheckLevel.OK, f"Reachable at {host}")
+    else:
+        sample = ", ".join(names[:6]) if names else "(no models — run ollama pull)"
+        results.append(
+            CheckResult(
+                "ollama_model",
+                CheckLevel.WARN,
+                f"fault-desk.json ollama_model={cfg.ollama_model!r} not in ollama list. "
+                f"Pick one of: {sample}",
+            )
+        )
+    return results
 
 
 def overall_exit_code(results: list[CheckResult]) -> int:

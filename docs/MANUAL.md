@@ -1,5 +1,16 @@
 # fault_desk manual
 
+## Using the venv on Mac
+
+After `make setup`, use the project interpreter so **pymupdf** is available:
+
+```bash
+source .venv/bin/activate
+# or: ./scripts/fd ticket list
+```
+
+Edit **`fault-desk.json`** in an editor (not the shell). Set `ollama_model` to an exact name from `ollama list`.
+
 ## Block 0 (current)
 
 ### Commands
@@ -17,6 +28,8 @@
 | `manual list` | Imported manuals |
 | `manual search <query>` | FTS5 search (`--product`, `--limit`) |
 | `ticket ask <id> "…"` | Ollama answer with hypotheses + citations (`--json`) |
+| `ticket share <id>` | Generate vendor token + suggested URL |
+| `serve` | Read-only HTTP for `/v/<token>/` (`--host`, `--port`) |
 
 ### Config (`fault-desk.json`)
 - `data_root` — portable path (copy whole tree to VM)
