@@ -13,7 +13,9 @@ from fault_desk.tickets.models import TicketId
 from fault_desk.manuals.display import format_manual_row, format_search_hit
 from fault_desk.manuals.extract import ManualExtractError
 from fault_desk.manuals.store import ManualStore
+from fault_desk.asks.store import AskStore
 from fault_desk.rag.ask import AskError, answer_to_json, ask_ticket, format_answer_human
+from fault_desk.servicenow_work_note import format_work_note
 from fault_desk.tickets.store import TicketStore
 from fault_desk.vendor.http import serve_vendor
 
@@ -49,6 +51,15 @@ def build_parser() -> argparse.ArgumentParser:
     ask.add_argument("ticket_id")
     ask.add_argument("question")
     ask.add_argument("--json", action="store_true", help="Print validated JSON only")
+    ask.add_argument(
+        "--work-note",
+        action="store_true",
+        help="After the answer, print ServiceNow paste block",
+    )
+    note = ticket_sub.add_parser("work-note", help="Print ServiceNow work note from saved ask")
+    note.add_argument("ticket_id")
+    note.add_argument("--ask-id", dest="ask_id", help="Specific saved ask (default: latest)")
+    note.add_argument("--list", action="store_true", help="List saved asks for this ticket")
     share = ticket_sub.add_parser("share", help="Create vendor read-only link token")
     share.add_argument("ticket_id")
     share.add_argument("--port", type=int, default=8765, help="Port for suggested URL")
@@ -165,10 +176,56 @@ def _ticket_command(cfg, args) -> int:
                 return 1
             finally:
                 manuals.close()
+            asks = AskStore(cfg.db_path)
+            try:
+                record = asks.save(tid, answer)
+            finally:
+                asks.close()
             if args.json:
                 print(answer_to_json(answer))
             else:
                 print(format_answer_human(answer, chunks))
+            if args.work_note:
+                ticket = tickets.get(tid)
+                assert ticket is not None
+                print("")
+                print(format_work_note(ticket, answer, cfg))
+            print(f"saved_ask_id\t{record.id}", file=sys.stderr)
+            return 0
+        if args.ticket_cmd == "work-note":
+            tid = TicketId(args.ticket_id)
+            ticket = tickets.get(tid)
+            if ticket is None:
+                print(f"fault_desk: unknown ticket {tid}", file=sys.stderr)
+                return 1
+            store = AskStore(cfg.db_path)
+            try:
+                if args.list:
+                    rows = store.list_for_ticket(tid)
+                    if rows:
+                        print("ask_id\tcreated\tquestion")
+                    for row in rows:
+                        created = row.created_at.strftime("%Y-%m-%d %H:%M UTC")
+                        q = row.question if len(row.question) <= 60 else row.question[:57] + "..."
+                        print(f"{row.id}\t{created}\t{q}")
+                    return 0
+                if args.ask_id:
+                    record = store.get(args.ask_id)
+                    if record is None or record.ticket_id != tid:
+                        print("fault_desk: unknown ask for this ticket", file=sys.stderr)
+                        return 1
+                else:
+                    records = store.list_for_ticket(tid)
+                    if not records:
+                        print(
+                            "fault_desk: no saved asks; run ticket ask first",
+                            file=sys.stderr,
+                        )
+                        return 1
+                    record = records[0]
+                print(format_work_note(ticket, record.answer, cfg))
+            finally:
+                store.close()
             return 0
         if args.ticket_cmd == "share":
             tid = TicketId(args.ticket_id)
