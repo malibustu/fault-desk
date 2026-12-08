@@ -15,6 +15,7 @@ from fault_desk.manuals.extract import ManualExtractError
 from fault_desk.manuals.store import ManualStore
 from fault_desk.rag.ask import AskError, answer_to_json, ask_ticket, format_answer_human
 from fault_desk.tickets.store import TicketStore
+from fault_desk.vendor.http import serve_vendor
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -48,6 +49,13 @@ def build_parser() -> argparse.ArgumentParser:
     ask.add_argument("ticket_id")
     ask.add_argument("question")
     ask.add_argument("--json", action="store_true", help="Print validated JSON only")
+    share = ticket_sub.add_parser("share", help="Create vendor read-only link token")
+    share.add_argument("ticket_id")
+    share.add_argument("--port", type=int, default=8765, help="Port for suggested URL")
+
+    srv = sub.add_parser("serve", help="Vendor read-only HTTP server")
+    srv.add_argument("--host", default="127.0.0.1", help="Bind address (127.0.0.1 only by default)")
+    srv.add_argument("--port", type=int, default=8765)
 
     manual = sub.add_parser("manual", help="PDF manual library")
     manual_sub = manual.add_subparsers(dest="manual_cmd", required=True)
@@ -89,6 +97,12 @@ def main(argv: list[str] | None = None) -> int:
         return _ticket_command(cfg, args)
     if args.command == "manual":
         return _manual_command(cfg, args)
+    if args.command == "serve":
+        if args.port < 1 or args.port > 65535:
+            print("fault_desk: --port must be from 1 to 65535.", file=sys.stderr)
+            return 1
+        serve_vendor(cfg, host=args.host, port=args.port)
+        return 0
     return 1
 
 
@@ -155,6 +169,17 @@ def _ticket_command(cfg, args) -> int:
                 print(answer_to_json(answer))
             else:
                 print(format_answer_human(answer, chunks))
+            return 0
+        if args.ticket_cmd == "share":
+            tid = TicketId(args.ticket_id)
+            if tickets.get(tid) is None:
+                print(f"fault_desk: unknown ticket {tid}", file=sys.stderr)
+                return 1
+            token = tickets.ensure_vendor_token(tid)
+            host = "127.0.0.1"
+            print(f"vendor_token\t{token}")
+            print(f"vendor_url\thttp://{host}:{args.port}/v/{token}/")
+            print("Start: python3 -m fault_desk serve  (then open vendor_url)")
             return 0
     finally:
         tickets.close()

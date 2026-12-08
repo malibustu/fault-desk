@@ -28,6 +28,8 @@ Edit **`fault-desk.json`** in an editor (not the shell). Set `ollama_model` to a
 | `manual list` | Imported manuals |
 | `manual search <query>` | FTS5 search (`--product`, `--limit`) |
 | `ticket ask <id> "…"` | Ollama answer with hypotheses + citations (`--json`) |
+| `ticket share <id>` | Generate vendor token + suggested URL |
+| `serve` | Read-only HTTP for `/v/<token>/` (`--host`, `--port`) |
 
 ### Config (`fault-desk.json`)
 - `data_root` — portable path (copy whole tree to VM)

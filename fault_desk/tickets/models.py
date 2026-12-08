@@ -31,3 +31,4 @@ class Ticket:
     servicenow_inc: str | None = None
     servicenow_sys_id: str | None = None
     owner: str | None = None
+    vendor_token: str | None = None
