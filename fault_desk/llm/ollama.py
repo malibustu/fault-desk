@@ -5,14 +5,29 @@ from __future__ import annotations
 import json
 import urllib.error
 import urllib.request
-from typing import Any, Callable
+from typing import Any
 
 
 class OllamaError(Exception):
     """Ollama request failed."""
 
 
-ChatFn = Callable[[list[dict[str, str]], str], str]
+def list_model_names(host: str, *, timeout_s: float = 5.0) -> list[str]:
+    url = f"{host.rstrip('/')}/api/tags"
+    request = urllib.request.Request(url, method="GET")
+    try:
+        with urllib.request.urlopen(request, timeout=timeout_s) as response:
+            raw = json.loads(response.read().decode("utf-8"))
+    except urllib.error.URLError as exc:
+        raise OllamaError(f"Cannot list models at {host}: {exc.reason}") from exc
+    models = raw.get("models")
+    if not isinstance(models, list):
+        return []
+    names: list[str] = []
+    for entry in models:
+        if isinstance(entry, dict) and isinstance(entry.get("name"), str):
+            names.append(entry["name"])
+    return names
 
 
 def chat_json(
@@ -20,7 +35,7 @@ def chat_json(
     model: str,
     messages: list[dict[str, str]],
     *,
-    timeout_s: float = 120.0,
+    timeout_s: float = 300.0,
 ) -> dict[str, Any]:
     url = f"{host.rstrip('/')}/api/chat"
     payload = {
@@ -39,6 +54,15 @@ def chat_json(
     try:
         with urllib.request.urlopen(request, timeout=timeout_s) as response:
             raw = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")[:400]
+        if exc.code == 404:
+            available = ", ".join(list_model_names(host)[:8]) or "(none listed)"
+            raise OllamaError(
+                f"Model {model!r} not found in Ollama (HTTP 404). "
+                f"Set ollama_model in fault-desk.json to one of: {available}"
+            ) from exc
+        raise OllamaError(f"Ollama HTTP {exc.code}: {detail}") from exc
     except urllib.error.URLError as exc:
         raise OllamaError(f"Ollama not reachable at {host}: {exc.reason}") from exc
     except json.JSONDecodeError as exc:
