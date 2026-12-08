@@ -6,6 +6,6 @@
 | 1 | Ticket CLI polish, list/show | done | |
 | 2 | PDF manual ingest + search | done | |
 | 3 | Ticket-scoped RAG + hypothesis schema | done | |
-| 4 | Vendor read-only view | done (review) | |
-| 5 | ServiceNow copy summary | todo | |
+| 4 | Vendor read-only view | done | |
+| 5 | ServiceNow copy summary | done (review) | |
 | 6+ | EVS log parser plugins | todo | |
