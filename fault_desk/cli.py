@@ -6,6 +6,7 @@ import argparse
 import sys
 
 from fault_desk.archives.store import ArchiveStore
+from fault_desk.parsers.index_store import LogEventStore
 from fault_desk.config import ConfigError, absolute_path, init_workspace, load_config
 from fault_desk.doctor import format_json, format_report, overall_exit_code, run_checks
 from fault_desk.tickets.display import format_ticket_list_row, format_ticket_show
@@ -140,6 +141,16 @@ def _ticket_command(cfg, args) -> int:
                 product_tag=args.product_tag,
             )
             print(f"{record.id}\t{record.sha256[:12]}…\t{record.byte_size} bytes")
+            log_index = LogEventStore(cfg.db_path)
+            try:
+                summary = log_index.index_archive(record)
+            finally:
+                log_index.close()
+            if summary.event_count:
+                print(
+                    f"parsed_events\t{summary.event_count}\tparser\t{summary.parser_name}",
+                    file=sys.stderr,
+                )
             return 0
         if args.ticket_cmd == "list":
             rows = tickets.list_all()
@@ -155,7 +166,12 @@ def _ticket_command(cfg, args) -> int:
                 print(f"fault_desk: unknown ticket {tid}", file=sys.stderr)
                 return 1
             attached = archives.list_for_ticket(tid)
-            print(format_ticket_show(ticket, attached, cfg))
+            log_index = LogEventStore(cfg.db_path)
+            try:
+                counts = {str(r.id): log_index.event_count(str(r.id)) for r in attached}
+            finally:
+                log_index.close()
+            print(format_ticket_show(ticket, attached, cfg, parsed_event_counts=counts))
             return 0
         if args.ticket_cmd == "ask":
             tid = TicketId(args.ticket_id)

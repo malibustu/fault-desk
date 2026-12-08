@@ -11,6 +11,7 @@ from fault_desk.llm.ollama import OllamaError, chat_json
 from fault_desk.manuals.store import ManualStore
 from fault_desk.rag.evidence import EvidenceChunk
 from fault_desk.rag.prompt import build_messages
+from fault_desk.parsers.index_store import LogEventStore
 from fault_desk.rag.retrieve import retrieve_for_ticket
 from fault_desk.rag.schema import AskAnswer, SchemaError, parse_ask_answer
 from fault_desk.tickets.models import TicketId
@@ -31,12 +32,17 @@ def ask_ticket(
     archive_store: ArchiveStore,
     chat_fn: ChatJsonFn | None = None,
 ) -> tuple[AskAnswer, list[EvidenceChunk]]:
-    chunks = retrieve_for_ticket(
-        question,
-        ticket_id,
-        manual_store=manual_store,
-        archive_store=archive_store,
-    )
+    log_events = LogEventStore(cfg.db_path)
+    try:
+        chunks = retrieve_for_ticket(
+            question,
+            ticket_id,
+            manual_store=manual_store,
+            archive_store=archive_store,
+            log_event_store=log_events,
+        )
+    finally:
+        log_events.close()
     allowed = frozenset(c.evidence_id for c in chunks)
     messages = build_messages(question, chunks)
     model = cfg.ollama_model

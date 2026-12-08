@@ -18,6 +18,8 @@ def format_ticket_show(
     ticket: Ticket,
     archives: list[ArchiveRecord],
     cfg: DeskConfig,
+    *,
+    parsed_event_counts: dict[str, int] | None = None,
 ) -> str:
     lines = [
         f"id: {ticket.id}",
@@ -39,7 +41,12 @@ def format_ticket_show(
     lines.append(f"archives: {len(archives)}")
     for record in archives:
         tag = record.product_tag or ""
+        parsed = ""
+        if parsed_event_counts is not None:
+            n = parsed_event_counts.get(str(record.id), 0)
+            parsed = f"\tparsed_lines={n}"
         lines.append(
-            f"  - {record.id}\t{record.original_name}\t{tag}\t{record.byte_size} B\tsha256={record.sha256[:16]}…"
+            f"  - {record.id}\t{record.original_name}\t{tag}\t{record.byte_size} B"
+            f"{parsed}\tsha256={record.sha256[:16]}…"
         )
     return "\n".join(lines)

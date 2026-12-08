@@ -8,6 +8,7 @@ from pathlib import Path
 from fault_desk.archives.models import ArchiveRecord
 from fault_desk.archives.store import ArchiveStore
 from fault_desk.manuals.store import ManualStore
+from fault_desk.parsers.index_store import LogEventStore
 from fault_desk.rag.evidence import EvidenceChunk, log_evidence_id, manual_evidence_id
 from fault_desk.tickets.models import TicketId
 
@@ -23,6 +24,7 @@ def retrieve_for_ticket(
     *,
     manual_store: ManualStore,
     archive_store: ArchiveStore,
+    log_event_store: LogEventStore | None = None,
 ) -> list[EvidenceChunk]:
     manual_hits = _search_manuals(question, manual_store)
     chunks: list[EvidenceChunk] = []
@@ -40,7 +42,7 @@ def retrieve_for_ticket(
         )
 
     archives = archive_store.list_for_ticket(ticket_id)
-    log_chunks = _search_archives(question, archives)
+    log_chunks = _search_archives(question, archives, log_event_store)
     chunks.extend(log_chunks[:_MAX_LOG_HITS])
     return chunks
 
@@ -65,7 +67,15 @@ def _search_manuals(question: str, manual_store: ManualStore) -> list:
     return merged
 
 
-def _search_archives(question: str, archives: list[ArchiveRecord]) -> list[EvidenceChunk]:
+def _search_archives(
+    question: str,
+    archives: list[ArchiveRecord],
+    log_event_store: LogEventStore | None,
+) -> list[EvidenceChunk]:
+    if log_event_store is not None:
+        parsed_hits = log_event_store.search_archives(question, archives, limit=_MAX_LOG_HITS)
+        if parsed_hits:
+            return parsed_hits
     tokens = _query_tokens(question)
     if not tokens:
         return _fallback_log_context(archives)
