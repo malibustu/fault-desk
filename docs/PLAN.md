@@ -8,4 +8,6 @@
 | 3 | Ticket-scoped RAG + hypothesis schema | done | |
 | 4 | Vendor read-only view | done | |
 | 5 | ServiceNow copy summary | done (review) | |
-| 6+ | EVS log parser plugins | todo | |
+| 6 | EVS log parser plugins | done (review) | |
+| 7 | Local desk ticket reference + pilot UAT | todo | |
+| — | ServiceNow REST API | deferred | After block 7; SNOW team external request |

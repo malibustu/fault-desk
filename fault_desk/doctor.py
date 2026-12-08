@@ -13,6 +13,7 @@ from pathlib import Path
 
 from fault_desk.config import DeskConfig, _memory_gb_hint, platform_summary
 from fault_desk.llm.ollama import OllamaError, list_model_names
+from fault_desk.parsers.registry import list_parsers
 
 
 class CheckLevel(str, Enum):
@@ -69,6 +70,13 @@ def run_checks(cfg: DeskConfig) -> list[CheckResult]:
         results.append(_writable_check(name, path))
 
     results.append(_sqlite_check(cfg.db_path))
+    results.append(
+        CheckResult(
+            "log_parsers",
+            CheckLevel.OK,
+            "Registered: " + ", ".join(list_parsers()),
+        )
+    )
 
     if cfg.postgres_dsn:
         results.append(

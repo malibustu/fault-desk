@@ -30,6 +30,7 @@ Edit **`fault-desk.json`** in an editor (not the shell). Set `ollama_model` to a
 | `ticket ask <id> "…"` | Ollama answer with hypotheses + citations (`--json`) |
 | `ticket share <id>` | Generate vendor token + suggested URL |
 | `serve` | Read-only HTTP for `/v/<token>/` (`--host`, `--port`) |
+| `ticket attach … --product` | Copies file; indexes log lines (`evs_map` or `generic` parser on stderr) |
 | `ticket ask … --work-note` | Ask + print ServiceNow paste block; saves ask |
 | `ticket work-note <id>` | Reprint latest work note (`--list`, `--ask-id`) |
 
