@@ -11,6 +11,7 @@ from fault_desk.config import ConfigError, absolute_path, init_workspace, load_c
 from fault_desk.doctor import format_json, format_report, overall_exit_code, run_checks
 from fault_desk.tickets.display import format_ticket_list_row, format_ticket_show
 from fault_desk.tickets.models import TicketId
+from fault_desk.tickets.resolve import resolve_ticket_id
 from fault_desk.manuals.display import format_manual_row, format_search_hit
 from fault_desk.manuals.extract import ManualExtractError
 from fault_desk.manuals.store import ManualStore
@@ -61,6 +62,11 @@ def build_parser() -> argparse.ArgumentParser:
     note.add_argument("ticket_id")
     note.add_argument("--ask-id", dest="ask_id", help="Specific saved ask (default: latest)")
     note.add_argument("--list", action="store_true", help="List saved asks for this ticket")
+    reindex = ticket_sub.add_parser(
+        "reindex",
+        help="Rebuild log parser index for all archives on a ticket",
+    )
+    reindex.add_argument("ticket_id")
     share = ticket_sub.add_parser("share", help="Create vendor read-only link token")
     share.add_argument("ticket_id")
     share.add_argument("--port", type=int, default=8765, help="Port for suggested URL")
@@ -119,7 +125,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _ticket_command(cfg, args) -> int:
-    tickets = TicketStore(cfg.db_path)
+    tickets = TicketStore(cfg.db_path, desk_ref_prefix=cfg.desk_ref_prefix)
     archives = ArchiveStore(cfg.db_path, cfg.archives_dir)
     try:
         if args.ticket_cmd == "create":
@@ -128,12 +134,13 @@ def _ticket_command(cfg, args) -> int:
                 servicenow_inc=args.servicenow_inc,
                 servicenow_sys_id=args.servicenow_sys_id,
             )
-            print(f"{ticket.id}\t{ticket.title}\t{ticket.status.value}")
+            print(
+                f"{ticket.desk_ref}\t{ticket.id}\t{ticket.title}\t{ticket.status.value}",
+            )
             return 0
         if args.ticket_cmd == "attach":
-            tid = TicketId(args.ticket_id)
-            if tickets.get(tid) is None:
-                print(f"fault_desk: unknown ticket {tid}", file=sys.stderr)
+            tid = _require_ticket(tickets, args.ticket_id, cfg.desk_ref_prefix)
+            if tid is None:
                 return 1
             record = archives.register_file(
                 tid,
@@ -155,16 +162,16 @@ def _ticket_command(cfg, args) -> int:
         if args.ticket_cmd == "list":
             rows = tickets.list_all()
             if rows:
-                print("id\tstatus\tcreated\tinc\ttitle")
+                print("desk_ref\tid\tstatus\tcreated\tinc\ttitle")
             for ticket in rows:
                 print(format_ticket_list_row(ticket))
             return 0
         if args.ticket_cmd == "show":
-            tid = TicketId(args.ticket_id)
-            ticket = tickets.get(tid)
-            if ticket is None:
-                print(f"fault_desk: unknown ticket {tid}", file=sys.stderr)
+            tid = _require_ticket(tickets, args.ticket_id, cfg.desk_ref_prefix)
+            if tid is None:
                 return 1
+            ticket = tickets.get(tid)
+            assert ticket is not None
             attached = archives.list_for_ticket(tid)
             log_index = LogEventStore(cfg.db_path)
             try:
@@ -174,9 +181,8 @@ def _ticket_command(cfg, args) -> int:
             print(format_ticket_show(ticket, attached, cfg, parsed_event_counts=counts))
             return 0
         if args.ticket_cmd == "ask":
-            tid = TicketId(args.ticket_id)
-            if tickets.get(tid) is None:
-                print(f"fault_desk: unknown ticket {tid}", file=sys.stderr)
+            tid = _require_ticket(tickets, args.ticket_id, cfg.desk_ref_prefix)
+            if tid is None:
                 return 1
             manuals = ManualStore(cfg.db_path, cfg.manuals_dir)
             try:
@@ -209,11 +215,11 @@ def _ticket_command(cfg, args) -> int:
             print(f"saved_ask_id\t{record.id}", file=sys.stderr)
             return 0
         if args.ticket_cmd == "work-note":
-            tid = TicketId(args.ticket_id)
-            ticket = tickets.get(tid)
-            if ticket is None:
-                print(f"fault_desk: unknown ticket {tid}", file=sys.stderr)
+            tid = _require_ticket(tickets, args.ticket_id, cfg.desk_ref_prefix)
+            if tid is None:
                 return 1
+            ticket = tickets.get(tid)
+            assert ticket is not None
             store = AskStore(cfg.db_path)
             try:
                 if args.list:
@@ -243,10 +249,24 @@ def _ticket_command(cfg, args) -> int:
             finally:
                 store.close()
             return 0
+        if args.ticket_cmd == "reindex":
+            tid = _require_ticket(tickets, args.ticket_id, cfg.desk_ref_prefix)
+            if tid is None:
+                return 1
+            attached = archives.list_for_ticket(tid)
+            log_index = LogEventStore(cfg.db_path)
+            try:
+                total_events = 0
+                for record in attached:
+                    summary = log_index.index_archive(record)
+                    total_events += summary.event_count
+            finally:
+                log_index.close()
+            print(f"reindexed_archives\t{len(attached)}\tevents\t{total_events}")
+            return 0
         if args.ticket_cmd == "share":
-            tid = TicketId(args.ticket_id)
-            if tickets.get(tid) is None:
-                print(f"fault_desk: unknown ticket {tid}", file=sys.stderr)
+            tid = _require_ticket(tickets, args.ticket_id, cfg.desk_ref_prefix)
+            if tid is None:
                 return 1
             token = tickets.ensure_vendor_token(tid)
             host = "127.0.0.1"
@@ -258,6 +278,22 @@ def _ticket_command(cfg, args) -> int:
         tickets.close()
         archives.close()
     return 1
+
+
+def _require_ticket(
+    tickets: TicketStore,
+    user_input: str,
+    desk_ref_prefix: str,
+) -> TicketId | None:
+    ticket_id = resolve_ticket_id(tickets, user_input)
+    if ticket_id is not None:
+        return ticket_id
+    print(
+        "fault_desk: unknown ticket "
+        f"{user_input!r} (hex id or desk ref e.g. {desk_ref_prefix}-2026-0001)",
+        file=sys.stderr,
+    )
+    return None
 
 
 def _manual_command(cfg, args) -> int:

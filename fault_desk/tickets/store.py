@@ -7,12 +7,16 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
+from fault_desk.tickets.desk_ref import next_desk_ref, normalize_desk_ref
 from fault_desk.tickets.models import Ticket, TicketId, TicketStatus, utc_now
+
+_DEFAULT_REF_PREFIX = "FD"
 
 
 class TicketStore:
-    def __init__(self, db_path: Path) -> None:
+    def __init__(self, db_path: Path, *, desk_ref_prefix: str = _DEFAULT_REF_PREFIX) -> None:
         self._db_path = db_path
+        self._desk_ref_prefix = (desk_ref_prefix or _DEFAULT_REF_PREFIX).strip().upper()
         self._db_path.parent.mkdir(parents=True, exist_ok=True)
         self._conn = sqlite3.connect(self._db_path)
         self._conn.row_factory = sqlite3.Row
@@ -36,6 +40,14 @@ class TicketStore:
             )
             """
         )
+        self._conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS ticket_ref_seq (
+                year INTEGER PRIMARY KEY,
+                last_num INTEGER NOT NULL
+            )
+            """
+        )
         self._conn.commit()
 
     def _migrate_schema(self) -> None:
@@ -45,9 +57,34 @@ class TicketStore:
         if "vendor_token" not in columns:
             self._conn.execute("ALTER TABLE tickets ADD COLUMN vendor_token TEXT")
             self._conn.commit()
+        if "desk_ref" not in columns:
+            self._conn.execute("ALTER TABLE tickets ADD COLUMN desk_ref TEXT")
+            self._conn.commit()
         self._conn.execute(
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_tickets_vendor_token ON tickets(vendor_token)"
         )
+        self._conn.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_tickets_desk_ref ON tickets(desk_ref)"
+        )
+        self._conn.commit()
+        self._backfill_desk_refs()
+
+    def _backfill_desk_refs(self) -> None:
+        rows = self._conn.execute(
+            """
+            SELECT id FROM tickets
+            WHERE desk_ref IS NULL OR desk_ref = ''
+            ORDER BY created_at ASC
+            """
+        ).fetchall()
+        if not rows:
+            return
+        for row in rows:
+            ref = next_desk_ref(self._conn, self._desk_ref_prefix)
+            self._conn.execute(
+                "UPDATE tickets SET desk_ref = ? WHERE id = ?",
+                (ref, row["id"]),
+            )
         self._conn.commit()
 
     def create(
@@ -58,25 +95,32 @@ class TicketStore:
         servicenow_sys_id: str | None = None,
         owner: str | None = None,
     ) -> Ticket:
+        ticket_id = TicketId(uuid.uuid4().hex)
+        desk_ref = next_desk_ref(self._conn, self._desk_ref_prefix)
         ticket = Ticket(
-            id=TicketId(uuid.uuid4().hex),
+            id=ticket_id,
             title=title,
             status=TicketStatus.OPEN,
             created_at=utc_now(),
+            desk_ref=desk_ref,
             servicenow_inc=servicenow_inc,
             servicenow_sys_id=servicenow_sys_id,
             owner=owner,
         )
         self._conn.execute(
             """
-            INSERT INTO tickets (id, title, status, created_at, servicenow_inc, servicenow_sys_id, owner)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO tickets (
+                id, title, status, created_at, desk_ref,
+                servicenow_inc, servicenow_sys_id, owner
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 ticket.id,
                 ticket.title,
                 ticket.status.value,
                 ticket.created_at.isoformat(),
+                ticket.desk_ref,
                 ticket.servicenow_inc,
                 ticket.servicenow_sys_id,
                 ticket.owner,
@@ -89,6 +133,16 @@ class TicketStore:
         row = self._conn.execute(
             "SELECT * FROM tickets WHERE id = ?",
             (ticket_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        return _row_to_ticket(row)
+
+    def get_by_desk_ref(self, desk_ref: str) -> Ticket | None:
+        normalized = normalize_desk_ref(desk_ref)
+        row = self._conn.execute(
+            "SELECT * FROM tickets WHERE desk_ref = ?",
+            (normalized,),
         ).fetchone()
         if row is None:
             return None
@@ -126,11 +180,13 @@ class TicketStore:
 
 def _row_to_ticket(row: sqlite3.Row) -> Ticket:
     created = datetime.fromisoformat(row["created_at"])
+    desk_ref = row["desk_ref"] if "desk_ref" in row.keys() else None
     return Ticket(
         id=TicketId(row["id"]),
         title=row["title"],
         status=TicketStatus(row["status"]),
         created_at=created,
+        desk_ref=desk_ref,
         servicenow_inc=row["servicenow_inc"],
         servicenow_sys_id=row["servicenow_sys_id"],
         owner=row["owner"],

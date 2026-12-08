@@ -50,7 +50,7 @@ def _handler_factory(cfg: DeskConfig):
                 self._text(HTTPStatus.NOT_FOUND, "Not found\n")
                 return
             token = parts[1]
-            tickets = TicketStore(cfg.db_path)
+            tickets = TicketStore(cfg.db_path, desk_ref_prefix=cfg.desk_ref_prefix)
             archives = ArchiveStore(cfg.db_path, cfg.archives_dir)
             try:
                 ticket = tickets.get_by_vendor_token(token)
@@ -94,7 +94,7 @@ h1 {{ font-size: 1.25rem; }}
 .meta {{ color: #444; }}
 </style></head><body>
 <h1>{html.escape(ticket.title)}</h1>
-<p class="meta">Status: {html.escape(ticket.status.value)} · INC: {inc}</p>
+<p class="meta">Desk ref: {html.escape(ticket.desk_ref or '')} · Status: {html.escape(ticket.status.value)} · INC: {inc}</p>
 {sn_link}
 <h2>Uploaded evidence</h2>
 <ul>{archive_html}</ul>
