@@ -18,6 +18,7 @@ Edit **`fault-desk.json`** in an editor (not the shell). Set `ollama_model` to a
 |---------|---------|
 | `make setup` | Python venv + pytest |
 | `python3 -m fault_desk init` | Create `fault-desk.json` and `data/` tree |
+| `make run` | Start web desk at http://127.0.0.1:8780/ |
 | `make doctor` | RAM, disk, SQLite, optional Ollama |
 | `make test` | Unit tests |
 | `ticket create` | New ticket; prints `desk_ref`, hex `id`, title (`--inc`, `--sys-id`) |
@@ -30,7 +31,8 @@ Edit **`fault-desk.json`** in an editor (not the shell). Set `ollama_model` to a
 | `manual search <query>` | FTS5 search (`--product`, `--limit`) |
 | `ticket ask <id> "…"` | Ollama answer with hypotheses + citations (`--json`) |
 | `ticket share <id>` | Generate vendor token + suggested URL |
-| `serve` | Read-only HTTP for `/v/<token>/` (`--host`, `--port`) |
+| `desk` | Engineering + admin web UI (`--host`, `--port`, default 8780) |
+| `serve` | Vendor read-only HTTP for `/v/<token>/` (default port 8765) |
 | `ticket attach … --product` | Copies file; indexes log lines (`evs_map` or `generic` parser on stderr) |
 | `ticket ask … --work-note` | Ask + print ServiceNow paste block; saves ask |
 | `ticket work-note <id>` | Reprint latest work note (`--list`, `--ask-id`) |
@@ -38,6 +40,7 @@ Edit **`fault-desk.json`** in an editor (not the shell). Set `ollama_model` to a
 ### Config (`fault-desk.json`)
 - `data_root` — portable path (copy whole tree to VM)
 - `desk_ref_prefix` — human reference prefix (default `FD`)
+- `admin_secret` — optional; protects `/admin` routes
 - `ollama_host` — local inference endpoint
 - `postgres_dsn` — optional, later block
 - `offline` — skip Ollama HTTP check

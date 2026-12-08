@@ -26,6 +26,7 @@ class DeskConfig:
     servicenow_inc_url_template: str | None = None
     ollama_model: str = "llama3.1:8b"
     desk_ref_prefix: str = "FD"
+    admin_secret: str | None = None
 
     @property
     def archives_dir(self) -> Path:
@@ -84,6 +85,7 @@ class _ConfigFile:
     servicenow_inc_url_template: str | None = None
     ollama_model: str = "llama3.1:8b"
     desk_ref_prefix: str = "FD"
+    admin_secret: str | None = None
 
 
 def load_config(path: Path | None = None) -> DeskConfig:
@@ -94,8 +96,10 @@ def load_config(path: Path | None = None) -> DeskConfig:
         raw = json.loads(cfg_path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise ConfigError(f"{cfg_path} is not valid JSON.") from exc
+    extra_admin = raw.get("admin_secret")
     parsed = _ConfigFile(**{k: v for k, v in raw.items() if k in _ConfigFile.__dataclass_fields__})
     data_root = absolute_path(parsed.data_root)
+    admin_secret = extra_admin.strip() if isinstance(extra_admin, str) and extra_admin.strip() else None
     return DeskConfig(
         data_root=data_root,
         ollama_host=parsed.ollama_host.rstrip("/"),
@@ -104,6 +108,7 @@ def load_config(path: Path | None = None) -> DeskConfig:
         servicenow_inc_url_template=parsed.servicenow_inc_url_template,
         ollama_model=parsed.ollama_model,
         desk_ref_prefix=(parsed.desk_ref_prefix or "FD").strip().upper() or "FD",
+        admin_secret=admin_secret,
     )
 
 
@@ -120,6 +125,7 @@ def init_workspace(path: Path | None = None) -> DeskConfig:
         "servicenow_inc_url_template": "https://example.service-now.com/nav_to.do?uri=incident.do?sys_id={sys_id}",
         "ollama_model": "llama3.1:8b",
         "desk_ref_prefix": "FD",
+        "admin_secret": None,
     }
     cfg_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     cfg = load_config(cfg_path)

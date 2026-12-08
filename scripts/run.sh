@@ -19,7 +19,7 @@ do_setup() {
 }
 
 do_run() {
-  python3 -m fault_desk doctor
+  python3 -m fault_desk desk --host 127.0.0.1 --port 8780
 }
 
 do_test() {

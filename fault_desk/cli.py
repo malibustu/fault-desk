@@ -20,6 +20,7 @@ from fault_desk.rag.ask import AskError, answer_to_json, ask_ticket, format_answ
 from fault_desk.servicenow_work_note import format_work_note
 from fault_desk.tickets.store import TicketStore
 from fault_desk.vendor.http import serve_vendor
+from fault_desk.web.server import serve_desk
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -71,6 +72,10 @@ def build_parser() -> argparse.ArgumentParser:
     share.add_argument("ticket_id")
     share.add_argument("--port", type=int, default=8765, help="Port for suggested URL")
 
+    desk_srv = sub.add_parser("desk", help="Engineering web UI (local browser)")
+    desk_srv.add_argument("--host", default="127.0.0.1", help="Bind address (127.0.0.1 only by default)")
+    desk_srv.add_argument("--port", type=int, default=8780)
+
     srv = sub.add_parser("serve", help="Vendor read-only HTTP server")
     srv.add_argument("--host", default="127.0.0.1", help="Bind address (127.0.0.1 only by default)")
     srv.add_argument("--port", type=int, default=8765)
@@ -115,6 +120,12 @@ def main(argv: list[str] | None = None) -> int:
         return _ticket_command(cfg, args)
     if args.command == "manual":
         return _manual_command(cfg, args)
+    if args.command == "desk":
+        if args.port < 1 or args.port > 65535:
+            print("fault_desk: --port must be from 1 to 65535.", file=sys.stderr)
+            return 1
+        serve_desk(cfg, host=args.host, port=args.port)
+        return 0
     if args.command == "serve":
         if args.port < 1 or args.port > 65535:
             print("fault_desk: --port must be from 1 to 65535.", file=sys.stderr)
