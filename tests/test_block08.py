@@ -35,7 +35,7 @@ class Block8Tests(unittest.TestCase):
             cfg = DeskConfig(data_root=Path(tmp))
             response = dispatch(cfg, "GET", "/admin", "", {}, b"")
             self.assertEqual(response.status.value, 200)
-            self.assertIn(b"Doctor", response.body)
+            self.assertIn(b"doctor", response.body.lower())
 
 
 if __name__ == "__main__":

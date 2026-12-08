@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fault_desk.manuals.extract import ManualExtractError, extract_pages
+from fault_desk.manuals.title import derive_manual_title
 from fault_desk.manuals.models import ManualDocument, ManualSearchHit
 
 
@@ -71,7 +72,7 @@ class ManualStore:
         shutil.copy2(source, dest_file)
 
         pages = extract_pages(dest_file)
-        doc_title = title or source.stem
+        doc_title = title.strip() if title and title.strip() else derive_manual_title(source)
         imported_at = datetime.now(timezone.utc)
         record = ManualDocument(
             id=manual_id,
@@ -121,6 +122,35 @@ class ManualStore:
             "SELECT * FROM manuals ORDER BY imported_at DESC",
         ).fetchall()
         return [_row_to_manual(row) for row in rows]
+
+    def list_documents_sorted(self) -> list[ManualDocument]:
+        rows = self._conn.execute(
+            """
+            SELECT * FROM manuals
+            ORDER BY COALESCE(product_tag, ''), title COLLATE NOCASE
+            """,
+        ).fetchall()
+        return [_row_to_manual(row) for row in rows]
+
+    def get_document(self, manual_id: str) -> ManualDocument | None:
+        row = self._conn.execute(
+            "SELECT * FROM manuals WHERE id = ?",
+            (manual_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        return _row_to_manual(row)
+
+    def list_page_numbers(self, manual_id: str) -> list[int]:
+        rows = self._conn.execute(
+            """
+            SELECT DISTINCT page_number FROM manual_fts
+            WHERE manual_id = ?
+            ORDER BY page_number
+            """,
+            (manual_id,),
+        ).fetchall()
+        return [int(row["page_number"]) for row in rows]
 
     def page_excerpt(self, manual_id: str, page_number: int, *, max_chars: int = 2000) -> str:
         row = self._conn.execute(

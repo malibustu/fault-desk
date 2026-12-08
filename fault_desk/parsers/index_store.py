@@ -45,10 +45,16 @@ class LogEventStore:
         )
         self._conn.commit()
 
-    def index_archive(self, record: ArchiveRecord) -> ParseSummary:
+    def index_archive(
+        self,
+        record: ArchiveRecord,
+        *,
+        product_tags: tuple[str, ...] | None = None,
+    ) -> ParseSummary:
         events, summary = parse_archive_file(
             record.storage_path,
             product_tag=record.product_tag,
+            product_tags=product_tags,
         )
         if summary.parser_name == "skip":
             return summary

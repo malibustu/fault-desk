@@ -5,7 +5,9 @@ from __future__ import annotations
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from fault_desk.config import DeskConfig
+from pathlib import Path
+
+from fault_desk.config import DeskConfig, default_config_path, load_config
 from fault_desk.web.router import HttpResponse, dispatch
 
 
@@ -14,8 +16,10 @@ def serve_desk(
     *,
     host: str = "127.0.0.1",
     port: int = 8780,
+    config_path: Path | None = None,
 ) -> None:
-    handler = _handler_factory(cfg)
+    cfg_path = config_path or cfg.config_file or default_config_path()
+    handler = _handler_factory(cfg_path)
     server = ThreadingHTTPServer((host, port), handler)
     print(f"fault_desk web UI http://{host}:{port}/  (Ctrl+C to stop)")
     try:
@@ -26,7 +30,7 @@ def serve_desk(
         server.server_close()
 
 
-def _handler_factory(cfg: DeskConfig):
+def _handler_factory(cfg_path: Path):
     class DeskHandler(BaseHTTPRequestHandler):
         def log_message(self, format: str, *args) -> None:  # noqa: A003
             return
@@ -42,6 +46,7 @@ def _handler_factory(cfg: DeskConfig):
             length = int(self.headers.get("Content-Length", "0"))
             body = self.rfile.read(length) if length else b""
             header_map = {k: v for k, v in self.headers.items()}
+            cfg = load_config(cfg_path)
             response = dispatch(
                 cfg,
                 method,

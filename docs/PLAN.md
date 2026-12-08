@@ -10,5 +10,6 @@
 | 5 | ServiceNow copy summary | done (review) | |
 | 6 | EVS log parser plugins | done (review) | |
 | 7 | Local desk ticket reference + pilot UAT | done | |
-| 8 | Local web UI (support + admin) | done (review) | |
+| 8 | Local web UI (support + admin) | done | |
+| 9 | Web UX: manuals by product, reader, chat history | done (review) | |
 | — | ServiceNow REST API | deferred | After pilot; SNOW team external request |
