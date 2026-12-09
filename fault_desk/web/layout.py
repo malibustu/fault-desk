@@ -4,27 +4,7 @@ from __future__ import annotations
 
 import html
 
-
-def page(
-    title: str,
-    body: str,
-    *,
-    nav: str = "support",
-    message: str | None = None,
-) -> str:
-    support_active = "active" if nav == "support" else ""
-    manuals_active = "active" if nav == "manuals" else ""
-    admin_active = "active" if nav == "admin" else ""
-    flash = ""
-    if message:
-        flash = f'<div class="flash" role="status">{html.escape(message)}</div>'
-    return f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{html.escape(title)} — Fault Desk</title>
-  <style>
+_BASE_CSS = """
     :root {{
       --bg: #eef1f6;
       --surface: #ffffff;
@@ -288,6 +268,188 @@ def page(
       font-size: 0.8rem;
       color: var(--muted);
     }}
+  """
+
+_DRAG_DROP_SCRIPT = """
+<script>
+(function () {
+  let dragManualId = null;
+  document.querySelectorAll(".sidebar-manual[draggable]").forEach(function (el) {
+    el.addEventListener("dragstart", function (e) {
+      dragManualId = el.getAttribute("data-manual-id");
+      if (e.dataTransfer) {
+        e.dataTransfer.setData("text/plain", dragManualId || "");
+      }
+    });
+  });
+  function submitMove(manualId, tagSlug) {
+    if (!manualId || !tagSlug) return;
+    var form = document.createElement("form");
+    form.method = "POST";
+    form.action = "/manuals/" + manualId + "/tag";
+    var ret = document.createElement("input");
+    ret.type = "hidden";
+    ret.name = "return_to";
+    ret.value = window.location.pathname + window.location.search;
+    form.appendChild(ret);
+    var tag = document.createElement("input");
+    tag.type = "hidden";
+    tag.name = "product_tag";
+    tag.value = tagSlug === "uncategorised" ? "" : decodeURIComponent(tagSlug);
+    form.appendChild(tag);
+    document.body.appendChild(form);
+    form.submit();
+  }
+  document.querySelectorAll(".tag-drop-zone").forEach(function (zone) {
+    zone.addEventListener("dragover", function (e) {
+      e.preventDefault();
+      zone.classList.add("drag-over");
+    });
+    zone.addEventListener("dragleave", function () {
+      zone.classList.remove("drag-over");
+    });
+    zone.addEventListener("drop", function (e) {
+      e.preventDefault();
+      zone.classList.remove("drag-over");
+      var id = dragManualId || (e.dataTransfer && e.dataTransfer.getData("text/plain"));
+      var slug = zone.getAttribute("data-tag-slug");
+      submitMove(id, slug);
+    });
+  });
+})();
+</script>
+"""
+
+
+def page(
+    title: str,
+    body: str,
+    *,
+    nav: str = "support",
+    message: str | None = None,
+    sidebar: str | None = None,
+) -> str:
+    flash = ""
+    if message:
+        flash = f'<div class="flash" role="status">{html.escape(message)}</div>'
+    if sidebar:
+        return _sidebar_shell(title, body, flash, sidebar)
+    return _legacy_shell(title, body, flash, nav)
+
+
+def _sidebar_shell(title: str, body: str, flash: str, sidebar: str) -> str:
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{html.escape(title)} — Fault Desk</title>
+  <style>
+  {_BASE_CSS}
+  .app-layout {{ display: flex; min-height: 100vh; }}
+  .app-sidebar {{
+      width: 17rem;
+      flex-shrink: 0;
+      background: var(--header);
+      color: #e2e8f0;
+      padding: 1rem 0.75rem 2rem;
+      overflow-y: auto;
+      border-right: 1px solid #1e293b;
+  }}
+  .app-main {{ flex: 1; min-width: 0; padding: 1.25rem 1.5rem 2rem; }}
+  .sidebar-brand {{
+      display: block;
+      color: #f8fafc;
+      font-weight: 700;
+      text-decoration: none;
+      padding: 0.35rem 0.65rem 1rem;
+      font-size: 1.05rem;
+  }}
+  .sidebar-item {{
+      display: block;
+      color: #cbd5e1;
+      text-decoration: none;
+      padding: 0.45rem 0.65rem;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      font-weight: 500;
+  }}
+  .sidebar-item:hover {{ background: rgba(255,255,255,0.08); color: #fff; }}
+  .sidebar-item.active {{ background: rgba(255,255,255,0.14); color: #fff; }}
+  .sidebar-admin-link {{ margin-top: 1.25rem; font-size: 0.85rem; color: #94a3b8; }}
+  .sidebar-manuals-root > summary {{ list-style: none; cursor: pointer; }}
+  .sidebar-manuals-root > summary::-webkit-details-marker {{ display: none; }}
+  .sidebar-manuals-inner {{ padding-left: 0.5rem; margin-bottom: 0.5rem; }}
+  .sidebar-subitem {{
+      display: block;
+      color: #94a3b8;
+      font-size: 0.82rem;
+      padding: 0.25rem 0.65rem;
+      text-decoration: none;
+  }}
+  .sidebar-subitem:hover {{ color: #fff; }}
+  .sidebar-tag {{ margin: 0.35rem 0 0 0.35rem; }}
+  .sidebar-tag summary {{ cursor: pointer; font-size: 0.82rem; color: #cbd5e1; padding: 0.2rem 0.4rem; }}
+  .sidebar-tag summary.active .tag-link {{ color: #fff; font-weight: 600; }}
+  .tag-link {{ color: #93c5fd; text-decoration: none; }}
+  .sidebar-manual-list {{ list-style: none; margin: 0.25rem 0 0; padding: 0 0 0 0.85rem; }}
+  .sidebar-manual {{ font-size: 0.8rem; margin: 0.15rem 0; }}
+  .sidebar-manual a {{ color: #e2e8f0; text-decoration: none; }}
+  .sidebar-manual.active a {{ color: #fef08a; font-weight: 600; }}
+  .tag-drop-zone.drag-over {{ outline: 2px dashed #93c5fd; border-radius: 4px; }}
+  .reader-layout {{ display: flex; gap: 1rem; align-items: flex-start; }}
+  .reader-jump {{
+      width: 6.5rem;
+      flex-shrink: 0;
+      position: sticky;
+      top: 1rem;
+      font-size: 0.8rem;
+      max-height: 80vh;
+      overflow-y: auto;
+  }}
+  .reader-jump a {{ display: block; color: var(--accent); text-decoration: none; padding: 0.15rem 0; }}
+  .reader-scroll {{
+      flex: 1;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      max-height: 85vh;
+      overflow-y: auto;
+      background: #fff;
+  }}
+  .reader-page {{ margin-bottom: 2rem; padding-bottom: 1.5rem; border-bottom: 1px dashed var(--border); }}
+  .reader-page-label {{ font-size: 0.75rem; text-transform: uppercase; color: var(--muted); margin: 0 0 0.75rem; }}
+  .tag-form-prominent {{ max-width: none; background: #f8fafc; padding: 1rem; border-radius: var(--radius); border: 1px solid var(--border); }}
+  .tag-form-inline {{ margin: 0.35rem 0; }}
+  .tag-form-inline select {{ max-width: 8rem; width: auto; }}
+  .manual-tag-row {{ display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin: 0.65rem 0 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border); }}
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <aside class="app-sidebar">{sidebar}</aside>
+    <div class="app-main">
+      {flash}
+      <div class="page-card">{body}</div>
+    </div>
+  </div>
+  {_DRAG_DROP_SCRIPT}
+</body>
+</html>"""
+
+
+def _legacy_shell(title: str, body: str, flash: str, nav: str) -> str:
+    support_active = "active" if nav == "support" else ""
+    manuals_active = "active" if nav == "manuals" else ""
+    admin_active = "active" if nav == "admin" else ""
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{html.escape(title)} — Fault Desk</title>
+  <style>
+  {_BASE_CSS}
   </style>
 </head>
 <body>

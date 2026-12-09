@@ -8,7 +8,8 @@ from urllib.parse import parse_qs, urlparse
 from pathlib import Path
 
 from fault_desk.config import DeskConfig, default_config_path, load_config
-from fault_desk.web.router import HttpResponse, dispatch
+from fault_desk.web.http_response import HttpResponse
+from fault_desk.web.router import dispatch
 
 
 def serve_desk(
