@@ -220,12 +220,31 @@ def page(
   .reader {{
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 1.15rem;
-      max-height: 32rem;
+      padding: 1.25rem 1.35rem;
+      max-height: 36rem;
       overflow: auto;
       background: #fff;
       margin: 0.75rem 0;
+      font-size: 0.95rem;
+      line-height: 1.55;
   }}
+  .reader p {{ margin: 0 0 0.85rem; }}
+  .reader mark {{
+      background: #fef08a;
+      padding: 0 0.15rem;
+      border-radius: 2px;
+  }}
+  .in-doc-hits {{
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0.75rem 1rem;
+      margin: 0.75rem 0;
+      font-size: 0.9rem;
+  }}
+  .tag-form {{ display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; }}
+  .tag-form select {{ max-width: 9rem; margin: 0; }}
+  .tag-form button {{ margin-top: 0; padding: 0.35rem 0.6rem; font-size: 0.8rem; }}
   .page-nav {{ margin: 0.75rem 0; display: flex; gap: 1rem; }}
   .page-nav a {{ color: var(--accent); font-weight: 500; }}
   .site-footer {{

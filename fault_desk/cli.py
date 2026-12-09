@@ -15,6 +15,7 @@ from fault_desk.tickets.resolve import resolve_ticket_id
 from fault_desk.manuals.display import format_manual_row, format_search_hit
 from fault_desk.manuals.extract import ManualExtractError
 from fault_desk.manuals.bulk_import import collect_pdf_paths, format_bulk_report, import_pdf_paths
+from fault_desk.products import normalize_product_tag
 from fault_desk.manuals.store import ManualStore
 from fault_desk.asks.store import AskStore
 from fault_desk.rag.ask import AskError, answer_to_json, ask_ticket, format_answer_human
@@ -95,6 +96,9 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Include PDFs in subfolders",
     )
+    tag = manual_sub.add_parser("set-product", help="Change a manual's product tag")
+    tag.add_argument("manual_id")
+    tag.add_argument("--product", dest="product_tag", required=True)
     manual_sub.add_parser("list", help="List imported manuals")
     srch = manual_sub.add_parser("search", help="Full-text search manuals (FTS5)")
     srch.add_argument("query")
@@ -350,6 +354,14 @@ def _manual_command(cfg, args) -> int:
             )
             print(format_bulk_report(report))
             return 0 if report.fail_count == 0 else 1
+        if args.manual_cmd == "set-product":
+            tag_value = normalize_product_tag(args.product_tag)
+            updated = store.update_product_tag(args.manual_id, tag_value)
+            if updated is None:
+                print(f"fault_desk: unknown manual {args.manual_id}", file=sys.stderr)
+                return 1
+            print(f"{updated.id}\t{updated.product_tag}\t{updated.title}")
+            return 0
         if args.manual_cmd == "list":
             docs = store.list_documents()
             if docs:
