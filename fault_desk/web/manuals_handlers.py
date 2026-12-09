@@ -16,6 +16,7 @@ from fault_desk.rag.ask import AskError, ask_manual_library
 from fault_desk.web.multipart import file_parts
 from fault_desk.web.render import render_library_chat_thread
 from fault_desk.web.http_response import HttpResponse
+from fault_desk.web.dashboard import action_tile, dash_panel, page_hero, stat_card
 from fault_desk.web.sidebar import (
     SidebarFocus,
     UNCATEGORISED_LABEL,
@@ -29,12 +30,17 @@ from fault_desk.web.sidebar import (
 
 
 def manuals_home(cfg: DeskConfig, *, query: str | None, message: str | None) -> HttpResponse:
+    from fault_desk.web.sidebar import load_manual_tree
+
     store = ManualStore(cfg.db_path, cfg.manuals_dir)
     try:
-        doc_count = len(store.list_documents())
+        docs = store.list_documents()
+        doc_count = len(docs)
+        uncategorised = sum(1 for d in docs if not d.product_tag)
         hits = store.search(query, limit=30) if query else []
     finally:
         store.close()
+    _, tag_names = load_manual_tree(cfg)
     hit_lines = []
     for hit in hits:
         link = f"/manuals/read/{html.escape(hit.manual_id)}?page={hit.page_number}&q={urllib.parse.quote(query or '')}"
@@ -47,25 +53,40 @@ def manuals_home(cfg: DeskConfig, *, query: str | None, message: str | None) -> 
         if query and hit_lines
         else ('<p class="meta">No hits.</p>' if query else "")
     )
-    content = f"""<h1>Manual library</h1>
-<p class="meta">{doc_count} manual(s). Use the sidebar to browse by tag, or drag manuals between tags.
- Uploads start uncategorised — set tags after import. · <a href="/manuals/ask">Ask library</a></p>
-<h2>Upload PDFs</h2>
-<p class="meta">Files import as uncategorised; move them to a tag in the sidebar or on the tag page.</p>
-<form class="form-panel" method="post" action="/manuals/import" enctype="multipart/form-data">
+    hero = page_hero(
+        eyebrow="Manuals",
+        title="Library",
+        subtitle="Browse by tag in the sidebar, drag manuals between groups, or upload PDFs to sort later.",
+    )
+    stats = (
+        stat_card(label="Manuals", value=str(doc_count), detail="Imported PDFs")
+        + stat_card(label="Tags", value=str(len(tag_names)), detail="Product groups")
+        + stat_card(label="Uncategorised", value=str(uncategorised), detail="Need a tag", href="/manuals/tags/uncategorised")
+    )
+    upload_panel = dash_panel(
+        title="Upload PDFs",
+        body=f"""<p class="meta">Imports as uncategorised. Drag to a tag in the sidebar or edit on the tag page.</p>
+<form class="form-panel dash-form" method="post" action="/manuals/import" enctype="multipart/form-data">
   <label>PDF files <input type="file" name="pdf" accept=".pdf" multiple required></label>
   <button class="btn btn-primary" type="submit">Import</button>
-</form>
-<h2>Add tag / group</h2>
-<form class="form-panel" method="post" action="/manuals/tags/add">
-  <label>New tag name <input type="text" name="product_tag" required placeholder="e.g. xt_via"></label>
+</form>""",
+    )
+    manage_panel = dash_panel(
+        title="Tags & search",
+        body=f"""<form class="form-panel dash-form" method="post" action="/manuals/tags/add">
+  <label>New tag / group <input type="text" name="product_tag" required placeholder="e.g. xt_via"></label>
   <button class="btn btn-secondary" type="submit">Add tag</button>
 </form>
-<form class="form-panel" method="get" action="/manuals">
+<form class="form-panel dash-form" method="get" action="/manuals">
   <label>Search all manuals <input type="text" name="q" value="{html.escape(query or '')}"></label>
   <button class="btn btn-primary" type="submit">Search</button>
 </form>
-{search_block}"""
+{search_block}
+<div class="action-tiles" style="margin-top:0.75rem">
+{action_tile(title="Ask library", description="Ollama answers with manual citations.", href="/manuals/ask", button="Open")}
+</div>""",
+    )
+    content = f"{hero}<div class=\"stat-grid\">{stats}</div><div class=\"dash-columns\">{upload_panel}{manage_panel}</div>"
     focus = SidebarFocus(section="manuals")
     return HttpResponse.html(render_desk_page(cfg, "Manuals", content, focus, message=message))
 
