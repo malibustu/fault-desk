@@ -14,6 +14,7 @@ from fault_desk.tickets.models import TicketId
 from fault_desk.tickets.resolve import resolve_ticket_id
 from fault_desk.manuals.display import format_manual_row, format_search_hit
 from fault_desk.manuals.extract import ManualExtractError
+from fault_desk.manuals.bulk_import import collect_pdf_paths, format_bulk_report, import_pdf_paths
 from fault_desk.manuals.store import ManualStore
 from fault_desk.asks.store import AskStore
 from fault_desk.rag.ask import AskError, answer_to_json, ask_ticket, format_answer_human
@@ -85,7 +86,15 @@ def build_parser() -> argparse.ArgumentParser:
     imp = manual_sub.add_parser("import", help="Import one PDF into the library")
     imp.add_argument("pdf")
     imp.add_argument("--product", dest="product_tag", help="e.g. xt_via, live_production")
-    imp.add_argument("--title", help="Display title (default: file stem)")
+    imp.add_argument("--title", help="Override title (default: PDF metadata or file name)")
+    imp_dir = manual_sub.add_parser("import-dir", help="Bulk-import PDFs from a folder")
+    imp_dir.add_argument("directory", help="Folder containing .pdf files")
+    imp_dir.add_argument("--product", dest="product_tag", required=True, help="Product tag for all")
+    imp_dir.add_argument(
+        "--recursive",
+        action="store_true",
+        help="Include PDFs in subfolders",
+    )
     manual_sub.add_parser("list", help="List imported manuals")
     srch = manual_sub.add_parser("search", help="Full-text search manuals (FTS5)")
     srch.add_argument("query")
@@ -161,7 +170,7 @@ def _ticket_command(cfg, args) -> int:
             print(f"{record.id}\t{record.sha256[:12]}…\t{record.byte_size} bytes")
             log_index = LogEventStore(cfg.db_path)
             try:
-                summary = log_index.index_archive(record)
+                summary = log_index.index_archive(record, product_tags=cfg.product_tags)
             finally:
                 log_index.close()
             if summary.event_count:
@@ -269,7 +278,7 @@ def _ticket_command(cfg, args) -> int:
             try:
                 total_events = 0
                 for record in attached:
-                    summary = log_index.index_archive(record)
+                    summary = log_index.index_archive(record, product_tags=cfg.product_tags)
                     total_events += summary.event_count
             finally:
                 log_index.close()
@@ -322,6 +331,25 @@ def _manual_command(cfg, args) -> int:
                 return 1
             print(f"{doc.id}\t{doc.page_count} pages\t{doc.title}")
             return 0
+        if args.manual_cmd == "import-dir":
+            try:
+                paths = collect_pdf_paths(
+                    absolute_path(args.directory),
+                    recursive=bool(args.recursive),
+                )
+            except FileNotFoundError as exc:
+                print(f"fault_desk: {exc}", file=sys.stderr)
+                return 1
+            if not paths:
+                print("fault_desk: no PDF files found", file=sys.stderr)
+                return 1
+            report = import_pdf_paths(
+                store,
+                paths,
+                product_tag=args.product_tag,
+            )
+            print(format_bulk_report(report))
+            return 0 if report.fail_count == 0 else 1
         if args.manual_cmd == "list":
             docs = store.list_documents()
             if docs:

@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+FilePart = tuple[str, bytes]
+MultipartFiles = dict[str, list[FilePart]]
 
-def parse_multipart(body: bytes, content_type: str) -> tuple[dict[str, str], dict[str, tuple[str, bytes]]]:
-    """Return (fields, files) where files[name] is (filename, raw bytes)."""
+
+def parse_multipart(body: bytes, content_type: str) -> tuple[dict[str, str], MultipartFiles]:
+    """Return fields and files (each field name may have multiple file parts)."""
     boundary = _boundary(content_type)
     if boundary is None:
         return {}, {}
     delimiter = b"--" + boundary
     fields: dict[str, str] = {}
-    files: dict[str, tuple[str, bytes]] = {}
+    files: MultipartFiles = {}
     for part in body.split(delimiter):
         part = part.strip(b"\r\n")
         if not part or part == b"--":
@@ -26,10 +29,21 @@ def parse_multipart(body: bytes, content_type: str) -> tuple[dict[str, str], dic
             continue
         filename = _param(disposition, "filename")
         if filename:
-            files[name] = (filename, payload)
+            files.setdefault(name, []).append((filename, payload))
         else:
             fields[name] = payload.decode("utf-8", errors="replace")
     return fields, files
+
+
+def file_parts(files: MultipartFiles, name: str) -> list[FilePart]:
+    return list(files.get(name, []))
+
+
+def first_file(files: MultipartFiles, name: str) -> FilePart | None:
+    parts = files.get(name)
+    if not parts:
+        return None
+    return parts[0]
 
 
 def _boundary(content_type: str) -> bytes | None:

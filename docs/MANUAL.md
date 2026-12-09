@@ -26,7 +26,8 @@ Edit **`fault-desk.json`** in an editor (not the shell). Set `ollama_model` to a
 | `ticket list` | All tickets (`desk_ref` column), newest first |
 | `ticket show <id>` | Details by hex id **or** desk ref (e.g. `FD-2026-0001`) |
 | `ticket reindex <id>` | Rebuild log parser index for all archives on a ticket |
-| `manual import <pdf>` | Add PDF to library (`--product`, `--title`) |
+| `manual import <pdf>` | Add one PDF (`--product`; title from file/metadata) |
+| `manual import-dir <folder> --product TAG` | Bulk import all PDFs (`--recursive` optional) |
 | `manual list` | Imported manuals |
 | `manual search <query>` | FTS5 search (`--product`, `--limit`) |
 | `ticket ask <id> "…"` | Ollama answer with hypotheses + citations (`--json`) |
@@ -41,6 +42,7 @@ Edit **`fault-desk.json`** in an editor (not the shell). Set `ollama_model` to a
 - `data_root` — portable path (copy whole tree to VM)
 - `desk_ref_prefix` — human reference prefix (default `FD`)
 - `admin_secret` — optional; protects `/admin` routes
+- `product_tags` — list of product names for manuals/logs (editable in Admin UI)
 - `ollama_host` — local inference endpoint
 - `postgres_dsn` — optional, later block
 - `offline` — skip Ollama HTTP check
