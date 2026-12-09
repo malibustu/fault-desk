@@ -28,6 +28,7 @@ Edit **`fault-desk.json`** in an editor (not the shell). Set `ollama_model` to a
 | `ticket reindex <id>` | Rebuild log parser index for all archives on a ticket |
 | `manual import <pdf>` | Add one PDF (`--product`; title from file/metadata) |
 | `manual import-dir <folder> --product TAG` | Bulk import all PDFs (`--recursive` optional) |
+| `manual set-product <id> --product TAG` | Change product tag (reindexes search) |
 | `manual list` | Imported manuals |
 | `manual search <query>` | FTS5 search (`--product`, `--limit`) |
 | `ticket ask <id> "…"` | Ollama answer with hypotheses + citations (`--json`) |
