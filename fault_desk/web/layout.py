@@ -307,6 +307,6 @@ def page(
       {body}
     </div>
   </div>
-  <footer class="site-footer">Local evidence desk · hypotheses with citations · Ollama or Gemini (config)</footer>
+  <footer class="site-footer">Local evidence desk · hypotheses with citations · Ollama on your machine</footer>
 </body>
 </html>"""

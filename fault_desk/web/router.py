@@ -18,7 +18,6 @@ from fault_desk.manuals.reader_format import format_page_for_reader
 from fault_desk.manuals.store import ManualStore
 from fault_desk.products import normalize_product_tag
 from fault_desk.parsers.index_store import LogEventStore
-from fault_desk.llm.provider import provider_label
 from fault_desk.rag.ask import AskError, ask_manual_library, ask_ticket
 from fault_desk.servicenow import incident_url
 from fault_desk.servicenow_work_note import format_work_note
@@ -406,7 +405,7 @@ def _manuals_browse(
     unc_checked = " checked" if uncategorised else ""
     content = f"""<h1>Manual library</h1>
 <p class="meta">Expand a product tag to see manuals. Titles come from the PDF or embedded metadata.
- <a href="/manuals/ask">Ask across all manuals</a> ({html.escape(provider_label(cfg))}).</p>
+ <a href="/manuals/ask">Ask across all manuals</a> (local Ollama: {html.escape(cfg.ollama_model)}).</p>
 {view_toggle}
 <form class="form-panel" method="get" action="/manuals">
   <input type="hidden" name="view" value="{html.escape(view)}">
@@ -540,7 +539,7 @@ def _manuals_ask_page(cfg: DeskConfig, message: str | None) -> HttpResponse:
     chat_html = render_library_chat_thread(records)
     product_opts = product_options_html(cfg.product_tags, blank_label="All products")
     content = f"""<h1>Ask the manual library</h1>
-<p class="meta">Questions use full-text search over imported PDFs, then {html.escape(provider_label(cfg))}.
+<p class="meta">Questions use full-text search over imported PDFs, then local Ollama ({html.escape(cfg.ollama_model)}).
  Answers are hypotheses with manual page citations — not a substitute for the official doc.</p>
 {chat_html}
 <form class="form-panel" method="post" action="/manuals/ask">

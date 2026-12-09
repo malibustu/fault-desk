@@ -48,9 +48,7 @@ Edit **`fault-desk.json`** in an editor (not the shell). Set `ollama_model` to a
 - `ollama_host` — local inference endpoint
 - `postgres_dsn` — optional, later block
 - `offline` — skip Ollama HTTP check
-- `ollama_model` — model tag for `ticket ask` (must be pulled in Ollama)
-- `llm_provider` — `ollama` (default) or `gemini` for library/ticket ask
-- `gemini_model` — e.g. `gemini-2.0-flash` when using Gemini; set `GEMINI_API_KEY` in the environment
+- `ollama_model` — model tag for `ticket ask` and `manual ask` (must be pulled in Ollama)
 
 ### Mac → server migration (preview)
 1. Stop app
