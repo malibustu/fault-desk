@@ -523,10 +523,6 @@ def _sidebar_shell(title: str, body: str, flash: str, sidebar: str) -> str:
   .status-closed {{ background: #e2e8f0; color: #475569; }}
   .form-panel.dash-form {{ max-width: none; background: #fafbfc; }}
   .tag-page-list {{ list-style: none; margin: 0; padding: 0; }}
-  .manual-tag-row {{
-      padding: 0.85rem 0;
-      border-bottom: 1px solid var(--border);
-  }}
   .sidebar-item {{
       display: block;
       color: #cbd5e1;
