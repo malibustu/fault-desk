@@ -31,6 +31,7 @@ Edit **`fault-desk.json`** in an editor (not the shell). Set `ollama_model` to a
 | `manual set-product <id> --product TAG` | Change product tag (reindexes search) |
 | `manual list` | Imported manuals |
 | `manual search <query>` | FTS5 search (`--product`, `--limit`) |
+| `manual ask "…"` | RAG over all manuals (`--product`, `--json`) |
 | `ticket ask <id> "…"` | Ollama answer with hypotheses + citations (`--json`) |
 | `ticket share <id>` | Generate vendor token + suggested URL |
 | `desk` | Engineering + admin web UI (`--host`, `--port`, default 8780) |
@@ -47,7 +48,7 @@ Edit **`fault-desk.json`** in an editor (not the shell). Set `ollama_model` to a
 - `ollama_host` — local inference endpoint
 - `postgres_dsn` — optional, later block
 - `offline` — skip Ollama HTTP check
-- `ollama_model` — model tag for `ticket ask` (must be pulled in Ollama)
+- `ollama_model` — model tag for `ticket ask` and `manual ask` (must be pulled in Ollama)
 
 ### Mac → server migration (preview)
 1. Stop app
