@@ -31,6 +31,7 @@ Edit **`fault-desk.json`** in an editor (not the shell). Set `ollama_model` to a
 | `manual set-product <id> --product TAG` | Change product tag (reindexes search) |
 | `manual list` | Imported manuals |
 | `manual search <query>` | FTS5 search (`--product`, `--limit`) |
+| `manual ask "…"` | RAG over all manuals (`--product`, `--json`) |
 | `ticket ask <id> "…"` | Ollama answer with hypotheses + citations (`--json`) |
 | `ticket share <id>` | Generate vendor token + suggested URL |
 | `desk` | Engineering + admin web UI (`--host`, `--port`, default 8780) |
@@ -48,6 +49,8 @@ Edit **`fault-desk.json`** in an editor (not the shell). Set `ollama_model` to a
 - `postgres_dsn` — optional, later block
 - `offline` — skip Ollama HTTP check
 - `ollama_model` — model tag for `ticket ask` (must be pulled in Ollama)
+- `llm_provider` — `ollama` (default) or `gemini` for library/ticket ask
+- `gemini_model` — e.g. `gemini-2.0-flash` when using Gemini; set `GEMINI_API_KEY` in the environment
 
 ### Mac → server migration (preview)
 1. Stop app

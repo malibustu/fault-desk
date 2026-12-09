@@ -4,9 +4,35 @@ from __future__ import annotations
 
 import html
 
+from fault_desk.asks.library_store import LibraryAskRecord
 from fault_desk.asks.store import AskRecord
 from fault_desk.rag.evidence import EvidenceChunk
 from fault_desk.rag.schema import AskAnswer
+
+
+def render_library_chat_thread(records: list[LibraryAskRecord]) -> str:
+    if not records:
+        return (
+            '<p class="meta" id="chat">No questions yet — ask about configuration, networking, '
+            "or procedures across your imported manuals.</p>"
+        )
+    blocks: list[str] = ['<div id="chat">', "<h2>Conversation</h2>"]
+    for record in records:
+        created = record.created_at.strftime("%Y-%m-%d %H:%M UTC")
+        scope = (
+            f' <span class="meta">· product: {html.escape(record.product_scope)}</span>'
+            if record.product_scope
+            else ""
+        )
+        blocks.append(
+            f'<div class="chat-turn">'
+            f'<p class="chat-q"><strong>You</strong> <span class="meta">{created}</span>{scope}<br>'
+            f"{html.escape(record.question)}</p>"
+            f'<div class="chat-a"><strong>Desk</strong>'
+            f"{_render_answer_html(record.answer, list(record.evidence))}</div></div>"
+        )
+    blocks.append("</div>")
+    return "\n".join(blocks)
 
 
 def render_chat_thread(records: list[AskRecord], chunks_by_ask: dict[str, list[EvidenceChunk]]) -> str:

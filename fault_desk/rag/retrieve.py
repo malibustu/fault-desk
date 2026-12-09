@@ -18,6 +18,29 @@ _MAX_LOG_HITS = 12
 _MAX_MANUAL_HITS = 12
 
 
+def retrieve_manuals(
+    question: str,
+    manual_store: ManualStore,
+    *,
+    product_tag: str | None = None,
+) -> list[EvidenceChunk]:
+    manual_hits = _search_manuals(question, manual_store, product_tag=product_tag)
+    chunks: list[EvidenceChunk] = []
+    for hit in manual_hits:
+        eid = manual_evidence_id(hit.manual_id, hit.page_number)
+        body = manual_store.page_excerpt(hit.manual_id, hit.page_number)
+        excerpt = body or _strip_for_prompt(hit.snippet)
+        chunks.append(
+            EvidenceChunk(
+                evidence_id=eid,
+                source="manual",
+                label=f"{hit.title} p.{hit.page_number}",
+                excerpt=excerpt,
+            )
+        )
+    return chunks
+
+
 def retrieve_for_ticket(
     question: str,
     ticket_id: TicketId,
@@ -26,7 +49,7 @@ def retrieve_for_ticket(
     archive_store: ArchiveStore,
     log_event_store: LogEventStore | None = None,
 ) -> list[EvidenceChunk]:
-    manual_hits = _search_manuals(question, manual_store)
+    manual_hits = _search_manuals(question, manual_store, product_tag=None)
     chunks: list[EvidenceChunk] = []
     for hit in manual_hits:
         eid = manual_evidence_id(hit.manual_id, hit.page_number)
@@ -47,16 +70,21 @@ def retrieve_for_ticket(
     return chunks
 
 
-def _search_manuals(question: str, manual_store: ManualStore) -> list:
+def _search_manuals(
+    question: str,
+    manual_store: ManualStore,
+    *,
+    product_tag: str | None,
+) -> list:
     from fault_desk.manuals.models import ManualSearchHit
 
-    hits = manual_store.search(question, limit=_MAX_MANUAL_HITS)
+    hits = manual_store.search(question, product_tag=product_tag, limit=_MAX_MANUAL_HITS)
     if hits:
         return hits
     seen: set[tuple[str, int]] = set()
     merged: list[ManualSearchHit] = []
     for token in _query_tokens(question)[:6]:
-        for hit in manual_store.search(token, limit=4):
+        for hit in manual_store.search(token, product_tag=product_tag, limit=4):
             key = (hit.manual_id, hit.page_number)
             if key in seen:
                 continue

@@ -7,12 +7,13 @@ from typing import Any, Callable
 
 from fault_desk.archives.store import ArchiveStore
 from fault_desk.config import DeskConfig
-from fault_desk.llm.ollama import OllamaError, chat_json
+from fault_desk.llm.ollama import OllamaError
+from fault_desk.llm.provider import LlmError, chat_json as chat_json_for_config
 from fault_desk.manuals.store import ManualStore
 from fault_desk.rag.evidence import EvidenceChunk
 from fault_desk.rag.prompt import build_messages
 from fault_desk.parsers.index_store import LogEventStore
-from fault_desk.rag.retrieve import retrieve_for_ticket
+from fault_desk.rag.retrieve import retrieve_for_ticket, retrieve_manuals
 from fault_desk.rag.schema import AskAnswer, SchemaError, parse_ask_answer
 from fault_desk.tickets.models import TicketId
 
@@ -45,15 +46,40 @@ def ask_ticket(
         log_events.close()
     allowed = frozenset(c.evidence_id for c in chunks)
     messages = build_messages(question, chunks)
-    model = cfg.ollama_model
     try:
         if chat_fn is not None:
-            raw = chat_fn(cfg.ollama_host, model, messages)
+            raw = chat_fn(cfg.ollama_host, cfg.ollama_model, messages)
         else:
-            raw = chat_json(cfg.ollama_host, model, messages)
-    except OllamaError as exc:
+            raw = chat_json_for_config(cfg, messages)
+    except (OllamaError, LlmError) as exc:
         raise AskError(str(exc)) from exc
 
+    raw.setdefault("question", question.strip())
+    try:
+        answer = parse_ask_answer(raw, allowed_evidence=allowed)
+    except SchemaError as exc:
+        raise AskError(f"Invalid model JSON: {exc}") from exc
+    return answer, chunks
+
+
+def ask_manual_library(
+    cfg: DeskConfig,
+    question: str,
+    *,
+    manual_store: ManualStore,
+    product_tag: str | None = None,
+    chat_fn: ChatJsonFn | None = None,
+) -> tuple[AskAnswer, list[EvidenceChunk]]:
+    chunks = retrieve_manuals(question, manual_store, product_tag=product_tag)
+    allowed = frozenset(c.evidence_id for c in chunks)
+    messages = build_messages(question, chunks)
+    try:
+        if chat_fn is not None:
+            raw = chat_fn(cfg.ollama_host, cfg.ollama_model, messages)
+        else:
+            raw = chat_json_for_config(cfg, messages)
+    except (OllamaError, LlmError) as exc:
+        raise AskError(str(exc)) from exc
     raw.setdefault("question", question.strip())
     try:
         answer = parse_ask_answer(raw, allowed_evidence=allowed)

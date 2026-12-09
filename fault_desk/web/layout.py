@@ -229,6 +229,40 @@ def page(
       line-height: 1.55;
   }}
   .reader p {{ margin: 0 0 0.85rem; }}
+  .reader-heading {{
+      margin: 1.1rem 0 0.45rem;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text);
+  }}
+  .reader h2.reader-heading {{ font-size: 1.15rem; margin-top: 0; }}
+  .reader-list {{
+      margin: 0 0 0.85rem 1.1rem;
+      padding: 0;
+  }}
+  .reader-list li {{ margin: 0.25rem 0; }}
+  details.tag-accordion {{
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin: 0.5rem 0;
+      background: #fff;
+  }}
+  details.tag-accordion summary {{
+      cursor: pointer;
+      padding: 0.75rem 1rem;
+      font-weight: 600;
+      list-style: disclosure closed;
+  }}
+  details.tag-accordion[open] summary {{
+      border-bottom: 1px solid var(--border);
+      background: #f8fafc;
+  }}
+  .tag-label {{ margin-right: 0.35rem; }}
+  .tag-manual-list {{
+      margin: 0;
+      padding: 0.65rem 1rem 0.85rem 2rem;
+      list-style: none;
+  }}
   .reader mark {{
       background: #fef08a;
       padding: 0 0.15rem;
@@ -273,6 +307,6 @@ def page(
       {body}
     </div>
   </div>
-  <footer class="site-footer">Local evidence desk · hypotheses with citations · Ollama on your machine</footer>
+  <footer class="site-footer">Local evidence desk · hypotheses with citations · Ollama or Gemini (config)</footer>
 </body>
 </html>"""

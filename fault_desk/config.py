@@ -27,6 +27,8 @@ class DeskConfig:
     offline: bool = False
     servicenow_inc_url_template: str | None = None
     ollama_model: str = "llama3.1:8b"
+    llm_provider: str = "ollama"
+    gemini_model: str = "gemini-2.0-flash"
     desk_ref_prefix: str = "FD"
     admin_secret: str | None = None
     product_tags: tuple[str, ...] = DEFAULT_PRODUCT_TAGS
@@ -88,6 +90,8 @@ class _ConfigFile:
     offline: bool = False
     servicenow_inc_url_template: str | None = None
     ollama_model: str = "llama3.1:8b"
+    llm_provider: str = "ollama"
+    gemini_model: str = "gemini-2.0-flash"
     desk_ref_prefix: str = "FD"
     admin_secret: str | None = None
 
@@ -111,6 +115,8 @@ def load_config(path: Path | None = None) -> DeskConfig:
         offline=bool(parsed.offline),
         servicenow_inc_url_template=parsed.servicenow_inc_url_template,
         ollama_model=parsed.ollama_model,
+        llm_provider=(raw.get("llm_provider") or parsed.llm_provider or "ollama").strip().lower(),
+        gemini_model=(raw.get("gemini_model") or parsed.gemini_model or "gemini-2.0-flash").strip(),
         desk_ref_prefix=(parsed.desk_ref_prefix or "FD").strip().upper() or "FD",
         admin_secret=admin_secret,
         product_tags=parse_product_tags(raw.get("product_tags")),
@@ -130,6 +136,8 @@ def init_workspace(path: Path | None = None) -> DeskConfig:
         "offline": False,
         "servicenow_inc_url_template": "https://example.service-now.com/nav_to.do?uri=incident.do?sys_id={sys_id}",
         "ollama_model": "llama3.1:8b",
+        "llm_provider": "ollama",
+        "gemini_model": "gemini-2.0-flash",
         "desk_ref_prefix": "FD",
         "admin_secret": None,
         "product_tags": list(parse_product_tags(None)),

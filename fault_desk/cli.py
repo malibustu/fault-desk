@@ -18,7 +18,7 @@ from fault_desk.manuals.bulk_import import collect_pdf_paths, format_bulk_report
 from fault_desk.products import normalize_product_tag
 from fault_desk.manuals.store import ManualStore
 from fault_desk.asks.store import AskStore
-from fault_desk.rag.ask import AskError, answer_to_json, ask_ticket, format_answer_human
+from fault_desk.rag.ask import AskError, answer_to_json, ask_manual_library, ask_ticket, format_answer_human
 from fault_desk.servicenow_work_note import format_work_note
 from fault_desk.tickets.store import TicketStore
 from fault_desk.vendor.http import serve_vendor
@@ -104,6 +104,10 @@ def build_parser() -> argparse.ArgumentParser:
     srch.add_argument("query")
     srch.add_argument("--product", dest="product_tag", help="Filter by product tag")
     srch.add_argument("--limit", type=int, default=20)
+    lib_ask = manual_sub.add_parser("ask", help="Ask across the manual library (no ticket)")
+    lib_ask.add_argument("question")
+    lib_ask.add_argument("--product", dest="product_tag", help="Limit search to one product tag")
+    lib_ask.add_argument("--json", action="store_true", help="Print validated JSON only")
 
     return parser
 
@@ -379,6 +383,22 @@ def _manual_command(cfg, args) -> int:
                 print("manual_id\tpage\tproduct\ttitle\tsnippet")
             for hit in hits:
                 print(format_search_hit(hit))
+            return 0
+        if args.manual_cmd == "ask":
+            try:
+                answer, chunks = ask_manual_library(
+                    cfg,
+                    args.question,
+                    manual_store=store,
+                    product_tag=args.product_tag,
+                )
+            except AskError as exc:
+                print(f"fault_desk: {exc}", file=sys.stderr)
+                return 1
+            if args.json:
+                print(answer_to_json(answer))
+            else:
+                print(format_answer_human(answer, chunks))
             return 0
     finally:
         store.close()

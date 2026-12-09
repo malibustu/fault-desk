@@ -10,6 +10,7 @@ from http import HTTPStatus
 from pathlib import Path
 
 from fault_desk.archives.store import ArchiveStore
+from fault_desk.asks.library_store import LibraryAskStore
 from fault_desk.asks.store import AskStore
 from fault_desk.config import DeskConfig
 from fault_desk.doctor import format_report, run_checks
@@ -17,7 +18,8 @@ from fault_desk.manuals.reader_format import format_page_for_reader
 from fault_desk.manuals.store import ManualStore
 from fault_desk.products import normalize_product_tag
 from fault_desk.parsers.index_store import LogEventStore
-from fault_desk.rag.ask import AskError, ask_ticket
+from fault_desk.llm.provider import provider_label
+from fault_desk.rag.ask import AskError, ask_manual_library, ask_ticket
 from fault_desk.servicenow import incident_url
 from fault_desk.servicenow_work_note import format_work_note
 from fault_desk.tickets.models import Ticket
@@ -27,7 +29,7 @@ from fault_desk.tickets.store import TicketStore
 from fault_desk.web.layout import page
 from fault_desk.manuals.bulk_import import format_bulk_summary, import_uploaded_bytes
 from fault_desk.web.multipart import file_parts, first_file, parse_multipart
-from fault_desk.web.render import render_chat_thread
+from fault_desk.web.render import render_chat_thread, render_library_chat_thread
 
 
 @dataclass(frozen=True)
@@ -105,8 +107,15 @@ def dispatch(
                 sort=_first(params, "sort") or "product",
                 order=_first(params, "order") or "asc",
                 uncategorised=_first(params, "uncategorised") == "1",
+                view=_first(params, "view") or "tags",
                 message=_first(params, "msg"),
             )
+        if parts == ["manuals", "ask"]:
+            if method == "GET":
+                return _manuals_ask_page(cfg, message)
+            if method == "POST":
+                fields, _ = _form_body(headers, body)
+                return _manuals_ask_submit(cfg, fields)
         if len(parts) == 3 and parts[1] == "read" and method == "GET":
             page_no = int(_first(params, "page") or "1")
             page_q = _first(params, "q")
@@ -341,6 +350,7 @@ def _manuals_browse(
     sort: str,
     order: str,
     uncategorised: bool,
+    view: str,
     message: str | None = None,
 ) -> HttpResponse:
     store = ManualStore(cfg.db_path, cfg.manuals_dir)
@@ -363,6 +373,132 @@ def _manuals_browse(
         store.close()
     filter_opts = product_options_html(filter_tags, blank_label="All products", selected=product or "")
     sort_opts = _sort_options(sort, order)
+    query_suffix = _manuals_query_suffix(
+        query=query,
+        product=product,
+        title_filter=title_filter,
+        sort=sort,
+        order=order,
+        uncategorised=uncategorised,
+        view=view,
+    )
+    table_link = f"/manuals?{query_suffix}&view=table"
+    tags_link = f"/manuals?{query_suffix}&view=tags"
+    if view == "table":
+        catalog = _manuals_catalog_table(docs, filter_tags)
+        view_toggle = f'<p class="toolbar"><a class="btn btn-secondary" href="{tags_link}">Browse by product tag</a></p>'
+    else:
+        catalog = _manuals_catalog_accordion(docs, sort, order)
+        view_toggle = f'<p class="toolbar"><a class="btn btn-secondary" href="{table_link}">Flat table view</a></p>'
+    hit_lines = []
+    for hit in hits:
+        link = f"/manuals/read/{html.escape(hit.manual_id)}?page={hit.page_number}&q={urllib.parse.quote(query or '')}"
+        hit_lines.append(
+            f'<li><a href="{link}"><strong>{html.escape(hit.title)}</strong></a> '
+            f"({html.escape(hit.product_tag or '')}) p.{hit.page_number} — "
+            f"{html.escape(hit.snippet[:200])}</li>"
+        )
+    search_block = (
+        f'<div class="in-doc-hits"><h2>Search hits across library</h2><ul>{"".join(hit_lines)}</ul></div>'
+        if query and hit_lines
+        else ('<p class="meta">No full-text hits for that query.</p>' if query else "")
+    )
+    unc_checked = " checked" if uncategorised else ""
+    content = f"""<h1>Manual library</h1>
+<p class="meta">Expand a product tag to see manuals. Titles come from the PDF or embedded metadata.
+ <a href="/manuals/ask">Ask across all manuals</a> ({html.escape(provider_label(cfg))}).</p>
+{view_toggle}
+<form class="form-panel" method="get" action="/manuals">
+  <input type="hidden" name="view" value="{html.escape(view)}">
+  <label>Full-text search <input type="text" name="q" value="{html.escape(query or '')}" placeholder="Search inside all manuals…"></label>
+  <label>Title contains <input type="text" name="title" value="{html.escape(title_filter or '')}"></label>
+  <label>Product
+    <select name="product">{filter_opts}</select>
+  </label>
+  <label><input type="checkbox" name="uncategorised" value="1"{unc_checked}> Only uncategorised</label>
+  {sort_opts}
+  <button class="btn btn-primary" type="submit">Apply filters</button>
+</form>
+{search_block}
+<h2>Catalog ({len(docs)})</h2>
+{catalog}
+"""
+    return HttpResponse.html(page("Manuals", content, nav="manuals", message=message))
+
+
+def _manuals_query_suffix(
+    *,
+    query: str | None,
+    product: str | None,
+    title_filter: str | None,
+    sort: str,
+    order: str,
+    uncategorised: bool,
+    view: str,
+) -> str:
+    pairs: list[tuple[str, str]] = [("sort", sort), ("order", order), ("view", view)]
+    if query:
+        pairs.append(("q", query))
+    if product:
+        pairs.append(("product", product))
+    if title_filter:
+        pairs.append(("title", title_filter))
+    if uncategorised:
+        pairs.append(("uncategorised", "1"))
+    return urllib.parse.urlencode(pairs)
+
+
+def _manuals_catalog_accordion(docs: list, sort: str, order: str) -> str:
+    grouped: dict[str, list] = {}
+    for doc in docs:
+        key = doc.product_tag or "(uncategorised)"
+        grouped.setdefault(key, []).append(doc)
+    tag_keys = list(grouped.keys())
+    reverse = order.lower() == "desc"
+    if sort == "title":
+        for key in tag_keys:
+            grouped[key].sort(key=lambda d: d.title.lower(), reverse=reverse)
+        tag_keys.sort(key=str.lower, reverse=reverse)
+    elif sort in ("imported", "pages"):
+        metric = "imported_at" if sort == "imported" else "page_count"
+
+        def tag_sort_key(tag: str) -> tuple:
+            items = grouped[tag]
+            values = [getattr(d, metric) for d in items]
+            return max(values) if values else ""
+
+        tag_keys.sort(key=tag_sort_key, reverse=reverse)
+        for key in tag_keys:
+            grouped[key].sort(key=lambda d: getattr(d, metric), reverse=reverse)
+    else:
+        tag_keys.sort(key=str.lower, reverse=reverse)
+        for key in tag_keys:
+            grouped[key].sort(key=lambda d: d.title.lower(), reverse=reverse)
+
+    sections: list[str] = []
+    for tag_name in tag_keys:
+        rows = grouped[tag_name]
+        items: list[str] = []
+        for doc in rows:
+            read_link = f"/manuals/read/{html.escape(doc.id)}?page=1"
+            imported = doc.imported_at.strftime("%Y-%m-%d")
+            items.append(
+                f'<li class="manual-row"><a href="{read_link}">{html.escape(doc.title)}</a> '
+                f'<span class="meta">{doc.page_count} pages · imported {imported}</span></li>'
+            )
+        sections.append(
+            f'<details class="tag-accordion">'
+            f'<summary><span class="tag-label">{html.escape(tag_name)}</span> '
+            f'<span class="meta">({len(rows)} manual{"s" if len(rows) != 1 else ""})</span></summary>'
+            f'<ul class="tag-manual-list">{"".join(items)}</ul>'
+            f"</details>"
+        )
+    if not sections:
+        return '<p class="meta">No manuals match filters.</p>'
+    return "\n".join(sections)
+
+
+def _manuals_catalog_table(docs: list, filter_tags: tuple[str, ...]) -> str:
     table_rows = []
     for doc in docs:
         read_link = f"/manuals/read/{html.escape(doc.id)}?page=1"
@@ -386,44 +522,59 @@ def _manuals_browse(
             f'<button class="btn btn-secondary" type="submit">Save</button>'
             f"</form></td></tr>"
         )
-    table = (
+    return (
         '<table class="data"><thead><tr>'
         "<th>Title</th><th>Product</th><th>Pages</th><th>Imported</th><th>Change tag</th>"
         "</tr></thead><tbody>"
         + ("".join(table_rows) if table_rows else '<tr><td colspan="5">No manuals match filters</td></tr>')
         + "</tbody></table>"
     )
-    hit_lines = []
-    for hit in hits:
-        link = f"/manuals/read/{html.escape(hit.manual_id)}?page={hit.page_number}&q={urllib.parse.quote(query or '')}"
-        hit_lines.append(
-            f'<li><a href="{link}"><strong>{html.escape(hit.title)}</strong></a> '
-            f"({html.escape(hit.product_tag or '')}) p.{hit.page_number} — "
-            f"{html.escape(hit.snippet[:200])}</li>"
-        )
-    search_block = (
-        f'<div class="in-doc-hits"><h2>Search hits across library</h2><ul>{"".join(hit_lines)}</ul></div>'
-        if query and hit_lines
-        else ('<p class="meta">No full-text hits for that query.</p>' if query else "")
-    )
-    unc_checked = " checked" if uncategorised else ""
-    content = f"""<h1>Manual library</h1>
-<p class="meta">Sort and filter below. Titles come from the PDF file name or embedded metadata.</p>
-<form class="form-panel" method="get" action="/manuals">
-  <label>Full-text search <input type="text" name="q" value="{html.escape(query or '')}" placeholder="Search inside all manuals…"></label>
-  <label>Title contains <input type="text" name="title" value="{html.escape(title_filter or '')}"></label>
-  <label>Product
-    <select name="product">{filter_opts}</select>
+
+
+def _manuals_ask_page(cfg: DeskConfig, message: str | None) -> HttpResponse:
+    library = LibraryAskStore(cfg.db_path)
+    try:
+        records = library.list_chronological()
+    finally:
+        library.close()
+    chat_html = render_library_chat_thread(records)
+    product_opts = product_options_html(cfg.product_tags, blank_label="All products")
+    content = f"""<h1>Ask the manual library</h1>
+<p class="meta">Questions use full-text search over imported PDFs, then {html.escape(provider_label(cfg))}.
+ Answers are hypotheses with manual page citations — not a substitute for the official doc.</p>
+{chat_html}
+<form class="form-panel" method="post" action="/manuals/ask">
+  <label>Question <textarea name="question" required placeholder="How do I configure the network on XT-Via?"></textarea></label>
+  <label>Limit to product (optional)
+    <select name="product_tag">{product_opts}</select>
   </label>
-  <label><input type="checkbox" name="uncategorised" value="1"{unc_checked}> Only uncategorised</label>
-  {sort_opts}
-  <button class="btn btn-primary" type="submit">Apply filters</button>
+  <button class="btn btn-primary" type="submit">Search manuals &amp; answer</button>
 </form>
-{search_block}
-<h2>Catalog ({len(docs)})</h2>
-{table}
-"""
-    return HttpResponse.html(page("Manuals", content, nav="manuals", message=message))
+<p class="toolbar"><a class="btn btn-secondary" href="/manuals">← Library</a></p>"""
+    return HttpResponse.html(page("Manual Q&A", content, nav="manuals", message=message))
+
+
+def _manuals_ask_submit(cfg: DeskConfig, fields: dict[str, str]) -> HttpResponse:
+    question = (fields.get("question") or "").strip()
+    if not question:
+        return HttpResponse.redirect("/manuals/ask?msg=" + urllib.parse.quote("Question required"))
+    product = _empty_none(fields.get("product_tag"))
+    manuals = ManualStore(cfg.db_path, cfg.manuals_dir)
+    library = LibraryAskStore(cfg.db_path)
+    try:
+        answer, chunks = ask_manual_library(
+            cfg,
+            question,
+            manual_store=manuals,
+            product_tag=product,
+        )
+        library.save(answer, chunks, product_scope=product)
+    except AskError as exc:
+        return HttpResponse.redirect("/manuals/ask?msg=" + urllib.parse.quote(str(exc)))
+    finally:
+        library.close()
+        manuals.close()
+    return HttpResponse.redirect("/manuals/ask?msg=" + urllib.parse.quote("Answer ready — see conversation below") + "#chat")
 
 
 def _manual_set_tag(cfg: DeskConfig, manual_id: str, fields: dict[str, str]) -> HttpResponse:
