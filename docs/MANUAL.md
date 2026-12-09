@@ -26,7 +26,8 @@ Edit **`fault-desk.json`** in an editor (not the shell). Set `ollama_model` to a
 | `ticket list` | All tickets (`desk_ref` column), newest first |
 | `ticket show <id>` | Details by hex id **or** desk ref (e.g. `FD-2026-0001`) |
 | `ticket reindex <id>` | Rebuild log parser index for all archives on a ticket |
-| `manual import <pdf>` | Add PDF to library (`--product`, `--title`) |
+| `manual import <pdf>` | Add one PDF (`--product`; title from file/metadata) |
+| `manual import-dir <folder> --product TAG` | Bulk import all PDFs (`--recursive` optional) |
 | `manual list` | Imported manuals |
 | `manual search <query>` | FTS5 search (`--product`, `--limit`) |
 | `ticket ask <id> "…"` | Ollama answer with hypotheses + citations (`--json`) |

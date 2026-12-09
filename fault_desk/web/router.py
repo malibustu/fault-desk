@@ -13,7 +13,6 @@ from fault_desk.archives.store import ArchiveStore
 from fault_desk.asks.store import AskStore
 from fault_desk.config import DeskConfig
 from fault_desk.doctor import format_report, run_checks
-from fault_desk.manuals.extract import ManualExtractError
 from fault_desk.manuals.store import ManualStore
 from fault_desk.parsers.index_store import LogEventStore
 from fault_desk.rag.ask import AskError, ask_ticket
@@ -24,7 +23,8 @@ from fault_desk.tickets.resolve import resolve_ticket_id
 from fault_desk.products import add_product_tag, product_options_html
 from fault_desk.tickets.store import TicketStore
 from fault_desk.web.layout import page
-from fault_desk.web.multipart import parse_multipart
+from fault_desk.manuals.bulk_import import format_bulk_summary, import_uploaded_bytes
+from fault_desk.web.multipart import file_parts, first_file, parse_multipart
 from fault_desk.web.render import render_chat_thread
 
 
@@ -244,7 +244,7 @@ def _ticket_attach(
     ticket, _, _ = _load_ticket(cfg, slug)
     if ticket is None:
         return HttpResponse.html(_not_found(), status=HTTPStatus.NOT_FOUND)
-    upload = files.get("file")
+    upload = first_file(files, "file")
     if upload is None:
         return HttpResponse.redirect(f"/tickets/{slug}?msg=" + urllib.parse.quote("No file uploaded"))
     filename, data = upload
@@ -419,7 +419,8 @@ def _admin_home(cfg: DeskConfig, message: str | None = None) -> HttpResponse:
 <h2>Import manual (PDF)</h2>
 <p class="meta">Display name is taken from the PDF metadata or original file name.</p>
 <form class="form-panel" method="post" action="/admin/manual/import" enctype="multipart/form-data">
-  <label>PDF file <input type="file" name="pdf" accept=".pdf" required></label>
+  <label>PDF files <input type="file" name="pdf" accept=".pdf" multiple required></label>
+  <p class="meta">Select one or many PDFs; each title comes from the file or PDF metadata.</p>
   <label>Product
     <select name="product_tag" required>
       {product_options_html(cfg.product_tags, blank_label=None)}
@@ -477,22 +478,16 @@ def _admin_manual_import(
     fields: dict[str, str],
     files: dict[str, tuple[str, bytes]],
 ) -> HttpResponse:
-    upload = files.get("pdf")
+    uploads = file_parts(files, "pdf")
     product_tag = _empty_none(fields.get("product_tag"))
-    if upload is None:
-        return HttpResponse.redirect("/admin?msg=" + urllib.parse.quote("No PDF"))
+    if not uploads:
+        return HttpResponse.redirect("/admin?msg=" + urllib.parse.quote("No PDF selected"))
     if not product_tag:
         return HttpResponse.redirect("/admin?msg=" + urllib.parse.quote("Product required"))
-    filename, data = upload
     store = ManualStore(cfg.db_path, cfg.manuals_dir)
     try:
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / Path(filename).name
-            path.write_bytes(data)
-            doc = store.import_pdf(path, product_tag=product_tag)
-        msg = f'Imported "{doc.title}" ({doc.page_count} pages) under {product_tag}'
-    except (FileNotFoundError, ManualExtractError) as exc:
-        msg = str(exc)
+        report = import_uploaded_bytes(store, uploads, product_tag=product_tag)
+        msg = format_bulk_summary(report)
     finally:
         store.close()
     return HttpResponse.redirect("/admin?msg=" + urllib.parse.quote(msg))
@@ -592,7 +587,7 @@ def _slug(ticket: Ticket) -> str:
     return ticket.desk_ref or str(ticket.id)
 
 
-def _form_body(headers: dict[str, str], body: bytes) -> tuple[dict[str, str], dict[str, tuple[str, bytes]]]:
+def _form_body(headers: dict[str, str], body: bytes):
     ctype = headers.get("Content-Type", "")
     if ctype.startswith("multipart/form-data"):
         return parse_multipart(body, ctype)
