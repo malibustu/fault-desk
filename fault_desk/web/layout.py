@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import html
 
+from fault_desk import __version__ as APP_VERSION
+
 
 def page(
     title: str,
