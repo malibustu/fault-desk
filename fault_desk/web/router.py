@@ -26,8 +26,16 @@ from fault_desk.products import add_product_tag, product_options_html
 from fault_desk.tickets.store import TicketStore
 from fault_desk.web.http_response import HttpResponse
 from fault_desk.web.layout import page
-from fault_desk.web.sidebar import SidebarFocus, render_desk_page
+from fault_desk.web.dashboard import (
+    action_tile,
+    dash_panel,
+    page_hero,
+    stat_card,
+    status_pill,
+)
+from fault_desk.web.sidebar import SidebarFocus, load_manual_tree, render_desk_page
 from fault_desk.web import manuals_handlers as manuals
+from fault_desk.tickets.models import TicketStatus
 from fault_desk.manuals.bulk_import import format_bulk_summary, import_uploaded_bytes
 from fault_desk.web.multipart import file_parts, first_file, parse_multipart
 from fault_desk.web.render import render_chat_thread, render_library_chat_thread
@@ -145,30 +153,81 @@ def _desk_html(
 
 def _ticket_list(cfg: DeskConfig, message: str | None) -> HttpResponse:
     tickets = TicketStore(cfg.db_path, desk_ref_prefix=cfg.desk_ref_prefix)
+    manuals = ManualStore(cfg.db_path, cfg.manuals_dir)
     try:
         rows = tickets.list_all()
+        manual_count = len(manuals.list_documents())
+        _, tag_names = load_manual_tree(cfg)
+        tag_count = len(tag_names)
     finally:
+        manuals.close()
         tickets.close()
+    open_count = sum(1 for t in rows if t.status != TicketStatus.CLOSED)
     body_rows = []
-    for ticket in rows:
+    for ticket in rows[:12]:
         ref = html.escape(ticket.desk_ref or "")
         link = html.escape(_ticket_path(ticket))
         title = html.escape(ticket.title)
-        inc = html.escape(ticket.servicenow_inc or "")
+        inc = html.escape(ticket.servicenow_inc or "—")
+        pill = status_pill(ticket.status.value)
         body_rows.append(
-            f'<tr><td><a href="{link}">{ref}</a></td>'
-            f"<td>{title}</td><td>{inc}</td><td>{ticket.status.value}</td></tr>"
+            f"<tr><td><a href=\"{link}\">{ref}</a></td>"
+            f"<td>{title}</td><td>{inc}</td><td>{pill}</td></tr>"
         )
     table = (
         '<table class="data"><thead><tr><th>Desk ref</th><th>Title</th><th>INC</th><th>Status</th></tr></thead>'
-        f'<tbody>{"".join(body_rows) if body_rows else "<tr><td colspan=4>No tickets yet</td></tr>"}</tbody></table>'
+        f'<tbody>{"".join(body_rows) if body_rows else "<tr><td colspan=4>No tickets yet — create one below.</td></tr>"}</tbody></table>'
     )
-    content = f"""<h1>Tickets</h1>
-<p class="meta">Engineering investigations with evidence and local AI hypotheses.</p>
-<div class="toolbar"><a class="btn btn-primary" href="/tickets/new">New ticket</a></div>
-{table}"""
+    hero = page_hero(
+        eyebrow="Home",
+        title="Dashboard",
+        subtitle=f"Investigations, log evidence, and manual library — answered locally with {cfg.ollama_model}.",
+    )
+    stats = (
+        stat_card(label="Active tickets", value=str(open_count), detail=f"{len(rows)} total", href="/")
+        + stat_card(
+            label="Manuals",
+            value=str(manual_count),
+            detail="PDF library indexed",
+            href="/manuals",
+        )
+        + stat_card(label="Product tags", value=str(tag_count), detail="Groups in sidebar", href="/manuals")
+    )
+    actions = dash_panel(
+        title="Quick actions",
+        body="".join(
+            [
+                '<div class="action-tiles">',
+                action_tile(
+                    title="New ticket",
+                    description="Start an investigation and attach logs.",
+                    href="/tickets/new",
+                    button="Create",
+                ),
+                action_tile(
+                    title="Manual library",
+                    description="Upload PDFs, organise tags, open readers.",
+                    href="/manuals",
+                    button="Open",
+                ),
+                action_tile(
+                    title="Ask manuals",
+                    description="Question the whole library with citations.",
+                    href="/manuals/ask",
+                    button="Ask",
+                ),
+                "</div>",
+            ]
+        ),
+    )
+    recent = dash_panel(
+        title="Recent tickets",
+        body=table,
+        footer=f'<a href="/tickets/new">New ticket</a> · Model: <span class="mono">{html.escape(cfg.ollama_model)}</span>',
+    )
+    content = f"{hero}<div class=\"stat-grid\">{stats}</div><div class=\"dash-columns\">{actions}{recent}</div>"
     return HttpResponse.html(
-        _desk_html(cfg, "Tickets", content, SidebarFocus(section="support"), message=message)
+        _desk_html(cfg, "Dashboard", content, SidebarFocus(section="support"), message=message)
     )
 
 

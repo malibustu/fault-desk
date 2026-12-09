@@ -6,18 +6,20 @@ import html
 
 _BASE_CSS = """
     :root {{
-      --bg: #eef1f6;
+      --bg: #f0f2f8;
       --surface: #ffffff;
-      --text: #1c2434;
-      --muted: #5c6578;
-      --border: #d8dee9;
-      --accent: #1d4ed8;
-      --accent-hover: #1e40af;
-      --header: #0f172a;
-      --radius: 8px;
-      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 4px 14px rgba(15, 23, 42, 0.06);
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --header: #0b1220;
+      --sidebar-accent: #3b82f6;
+      --radius: 10px;
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.06);
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
       font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
-      line-height: 1.5;
+      line-height: 1.55;
       color: var(--text);
     }}
     * {{ box-sizing: border-box; }}
@@ -348,23 +350,179 @@ def _sidebar_shell(title: str, body: str, flash: str, sidebar: str) -> str:
   {_BASE_CSS}
   .app-layout {{ display: flex; min-height: 100vh; }}
   .app-sidebar {{
-      width: 17rem;
+      width: 17.5rem;
       flex-shrink: 0;
-      background: var(--header);
+      background: linear-gradient(180deg, #0f172a 0%, var(--header) 100%);
       color: #e2e8f0;
       padding: 1rem 0.75rem 2rem;
       overflow-y: auto;
       border-right: 1px solid #1e293b;
+      box-shadow: 4px 0 24px rgba(15, 23, 42, 0.08);
   }}
-  .app-main {{ flex: 1; min-width: 0; padding: 1.25rem 1.5rem 2rem; }}
+  .app-main {{
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      background: linear-gradient(180deg, #e8ecf4 0%, var(--bg) 12rem);
+  }}
+  .app-main-inner {{
+      flex: 1;
+      max-width: 68rem;
+      width: 100%;
+      margin: 0 auto;
+      padding: 1.5rem 1.75rem 2rem;
+  }}
+  .app-footer {{
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--muted);
+      padding: 0.75rem 1rem 1.25rem;
+  }}
+  .page-card.dash-page {{
+      padding: 1.75rem 2rem;
+      border: none;
+      box-shadow: var(--shadow);
+  }}
   .sidebar-brand {{
       display: block;
       color: #f8fafc;
       font-weight: 700;
       text-decoration: none;
-      padding: 0.35rem 0.65rem 1rem;
-      font-size: 1.05rem;
+      padding: 0.5rem 0.65rem 0.25rem;
+      font-size: 1.1rem;
+      letter-spacing: -0.02em;
   }}
+  .sidebar-brand-sub {{
+      display: block;
+      font-size: 0.7rem;
+      font-weight: 500;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 0 0.65rem 1rem;
+      margin-bottom: 0.5rem;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+  }}
+  .dash-hero {{ margin-bottom: 1.75rem; }}
+  .dash-eyebrow {{
+      margin: 0;
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--sidebar-accent);
+  }}
+  .dash-title {{
+      margin: 0.35rem 0 0.25rem;
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+  }}
+  .dash-subtitle {{ margin: 0; color: var(--muted); font-size: 0.95rem; max-width: 42rem; }}
+  .stat-grid {{
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+  }}
+  .stat-card {{
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.1rem 1.2rem;
+      box-shadow: var(--shadow-sm);
+  }}
+  .stat-card-link {{
+      text-decoration: none;
+      color: inherit;
+      transition: border-color 0.15s, box-shadow 0.15s;
+  }}
+  .stat-card-link:hover {{
+      border-color: #93c5fd;
+      box-shadow: var(--shadow);
+  }}
+  .stat-label {{
+      margin: 0;
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+  }}
+  .stat-value {{
+      margin: 0.35rem 0 0.15rem;
+      font-size: 1.85rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+  }}
+  .stat-detail {{ margin: 0; font-size: 0.8rem; color: var(--muted); }}
+  .dash-columns {{
+      display: grid;
+      grid-template-columns: 1fr 1.6fr;
+      gap: 1.25rem;
+      align-items: start;
+  }}
+  @media (max-width: 900px) {{
+    .dash-columns {{ grid-template-columns: 1fr; }}
+    .app-sidebar {{ width: 14rem; }}
+  }}
+  .dash-panel {{
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+      overflow: hidden;
+  }}
+  .panel-head {{
+      padding: 0.85rem 1.15rem;
+      border-bottom: 1px solid var(--border);
+      background: linear-gradient(180deg, #fafbfc, #fff);
+  }}
+  .panel-title {{
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 600;
+  }}
+  .panel-body {{ padding: 1rem 1.15rem 1.15rem; }}
+  .panel-foot {{
+      padding: 0.65rem 1.15rem;
+      border-top: 1px solid var(--border);
+      background: #f8fafc;
+      font-size: 0.85rem;
+  }}
+  .action-tiles {{ display: flex; flex-direction: column; gap: 0.65rem; }}
+  .action-tile {{
+      display: block;
+      padding: 1rem 1.1rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      text-decoration: none;
+      color: inherit;
+      background: #fafbfc;
+      transition: border-color 0.15s, background 0.15s;
+  }}
+  .action-tile:hover {{
+      border-color: #93c5fd;
+      background: #eff6ff;
+  }}
+  .action-tile-title {{ margin: 0 0 0.25rem; font-size: 0.95rem; font-weight: 600; }}
+  .action-tile-desc {{ margin: 0 0 0.5rem; font-size: 0.82rem; color: var(--muted); }}
+  .action-tile-btn {{ font-size: 0.8rem; font-weight: 600; color: var(--accent); }}
+  .status-pill {{
+      display: inline-block;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: lowercase;
+  }}
+  .status-open, .status-investigating {{ background: #dbeafe; color: #1e40af; }}
+  .status-waiting_vendor {{ background: #fef3c7; color: #92400e; }}
+  .status-closed {{ background: #e2e8f0; color: #475569; }}
+  .form-panel.dash-form {{ max-width: none; background: #fafbfc; }}
+  .tag-page-list {{ list-style: none; margin: 0; padding: 0; }}
   .sidebar-item {{
       display: block;
       color: #cbd5e1;
@@ -429,8 +587,11 @@ def _sidebar_shell(title: str, body: str, flash: str, sidebar: str) -> str:
   <div class="app-layout">
     <aside class="app-sidebar">{sidebar}</aside>
     <div class="app-main">
-      {flash}
-      <div class="page-card">{body}</div>
+      <div class="app-main-inner">
+        {flash}
+        <div class="page-card dash-page">{body}</div>
+      </div>
+      <footer class="app-footer">Local evidence desk · Ollama on your machine · offline-first</footer>
     </div>
   </div>
   {_DRAG_DROP_SCRIPT}

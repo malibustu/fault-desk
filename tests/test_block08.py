@@ -16,8 +16,8 @@ class Block8Tests(unittest.TestCase):
             cfg = DeskConfig(data_root=root)
             response = dispatch(cfg, "GET", "/", "", {}, b"")
             self.assertEqual(response.status.value, 200)
-            self.assertIn(b"Tickets", response.body)
-            self.assertIn(b"New ticket", response.body)
+            self.assertIn(b"Dashboard", response.body)
+            self.assertIn(b"Quick actions", response.body)
 
     def test_multipart_field(self) -> None:
         body = (
