@@ -14,5 +14,6 @@
 | 9 | Web UX: manuals by product, reader, chat history | done | |
 | 10 | Bulk manual import (folder + multi-file) | done (review) | |
 | 11 | Manual sort/filter/tags + readable reader | done | |
-| 12 | Tag accordion, reader headings, library ask (Ollama) | done (review) | |
+| 12 | Tag accordion, reader headings, library ask (Ollama) | done | |
+| 13 | Sidebar nav, manual tree, drag tags, scroll reader | done (review) | |
 | — | ServiceNow REST API | deferred | After pilot; SNOW team external request |
