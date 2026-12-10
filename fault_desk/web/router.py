@@ -27,9 +27,10 @@ from fault_desk.tickets.store import TicketStore
 from fault_desk.web.http_response import HttpResponse
 from fault_desk.web.layout import page
 from fault_desk.web.dashboard import (
-    action_tile,
     dash_panel,
-    page_hero,
+    dash_rule,
+    evs_home_header,
+    guide_list,
     stat_card,
     status_pill,
 )
@@ -39,6 +40,7 @@ from fault_desk.tickets.models import TicketStatus
 from fault_desk.manuals.bulk_import import format_bulk_summary, import_uploaded_bytes
 from fault_desk.web.multipart import file_parts, first_file, parse_multipart
 from fault_desk.web.render import render_chat_thread, render_library_chat_thread
+from fault_desk.web.static_files import try_static_response
 
 
 def dispatch(
@@ -52,6 +54,10 @@ def dispatch(
     params = urllib.parse.parse_qs(query)
     message = _first(params, "msg")
     parts = [p for p in path.split("/") if p]
+
+    static = try_static_response(path)
+    if static is not None:
+        return static
 
     if path == "/" or path == "":
         if method != "GET":
@@ -178,56 +184,45 @@ def _ticket_list(cfg: DeskConfig, message: str | None) -> HttpResponse:
         '<table class="data"><thead><tr><th>Desk ref</th><th>Title</th><th>INC</th><th>Status</th></tr></thead>'
         f'<tbody>{"".join(body_rows) if body_rows else "<tr><td colspan=4>No tickets yet — create one below.</td></tr>"}</tbody></table>'
     )
-    hero = page_hero(
-        eyebrow="Home",
-        title="Dashboard",
-        subtitle=f"Investigations, log evidence, and manual library — answered locally with {cfg.ollama_model}.",
+    header = evs_home_header(
+        title="Fault Desk",
+        subtitle=(
+            "Local GUI for engineering investigations, manual library search, and log evidence. "
+            "Use the sidebar to navigate — hypotheses use Ollama on this machine only."
+        ),
     )
     stats = (
-        stat_card(label="Active tickets", value=str(open_count), detail=f"{len(rows)} total", href="/")
-        + stat_card(
-            label="Manuals",
+        stat_card(
+            label="Manuals in library",
             value=str(manual_count),
-            detail="PDF library indexed",
             href="/manuals",
         )
-        + stat_card(label="Product tags", value=str(tag_count), detail="Groups in sidebar", href="/manuals")
+        + stat_card(label="Open tickets", value=str(open_count), detail=f"{len(rows)} total")
+        + stat_card(label="Product tags", value=str(tag_count), href="/manuals")
     )
-    actions = dash_panel(
-        title="Quick actions",
-        body="".join(
-            [
-                '<div class="action-tiles">',
-                action_tile(
-                    title="New ticket",
-                    description="Start an investigation and attach logs.",
-                    href="/tickets/new",
-                    button="Create",
-                ),
-                action_tile(
-                    title="Manual library",
-                    description="Upload PDFs, organise tags, open readers.",
-                    href="/manuals",
-                    button="Open",
-                ),
-                action_tile(
-                    title="Ask manuals",
-                    description="Question the whole library with citations.",
-                    href="/manuals/ask",
-                    button="Ask",
-                ),
-                "</div>",
-            ]
-        ),
+    nav_help = guide_list(
+        [
+            ("Home", "this overview and recent tickets."),
+            (
+                "Manuals",
+                "import PDFs (uncategorised first), drag between tags, read, and "
+                '<a href="/manuals/ask">ask the library</a> with citations.',
+            ),
+            ("Admin", '<a href="/admin">doctor</a> and pilot maintenance.'),
+        ]
     )
     recent = dash_panel(
         title="Recent tickets",
-        body=table,
-        footer=f'<a href="/tickets/new">New ticket</a> · Model: <span class="mono">{html.escape(cfg.ollama_model)}</span>',
+        body=(
+            f'<div class="toolbar"><a class="btn btn-primary" href="/tickets/new">New ticket</a></div>{table}'
+        ),
+        footer=f'Model: <span class="mono">{html.escape(cfg.ollama_model)}</span>',
     )
-    content = f"{hero}<div class=\"stat-grid\">{stats}</div><div class=\"dash-columns\">{actions}{recent}</div>"
+    content = (
+        f"{header}<div class=\"stat-grid evs-stats\">{stats}</div>{dash_rule()}{nav_help}{recent}"
+    )
     return HttpResponse.html(
-        _desk_html(cfg, "Dashboard", content, SidebarFocus(section="support"), message=message)
+        _desk_html(cfg, "Home", content, SidebarFocus(section="support"), message=message)
     )
 
 
