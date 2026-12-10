@@ -27,6 +27,7 @@ class DeskConfig:
     offline: bool = False
     servicenow_inc_url_template: str | None = None
     ollama_model: str = "llama3.1:8b"
+    ollama_embed_model: str = "nomic-embed-text"
     desk_ref_prefix: str = "FD"
     admin_secret: str | None = None
     product_tags: tuple[str, ...] = DEFAULT_PRODUCT_TAGS
@@ -88,6 +89,7 @@ class _ConfigFile:
     offline: bool = False
     servicenow_inc_url_template: str | None = None
     ollama_model: str = "llama3.1:8b"
+    ollama_embed_model: str = "nomic-embed-text"
     desk_ref_prefix: str = "FD"
     admin_secret: str | None = None
 
@@ -111,6 +113,7 @@ def load_config(path: Path | None = None) -> DeskConfig:
         offline=bool(parsed.offline),
         servicenow_inc_url_template=parsed.servicenow_inc_url_template,
         ollama_model=parsed.ollama_model,
+        ollama_embed_model=(parsed.ollama_embed_model or "nomic-embed-text").strip(),
         desk_ref_prefix=(parsed.desk_ref_prefix or "FD").strip().upper() or "FD",
         admin_secret=admin_secret,
         product_tags=parse_product_tags(raw.get("product_tags")),
@@ -130,6 +133,7 @@ def init_workspace(path: Path | None = None) -> DeskConfig:
         "offline": False,
         "servicenow_inc_url_template": "https://example.service-now.com/nav_to.do?uri=incident.do?sys_id={sys_id}",
         "ollama_model": "llama3.1:8b",
+        "ollama_embed_model": "nomic-embed-text",
         "desk_ref_prefix": "FD",
         "admin_secret": None,
         "product_tags": list(parse_product_tags(None)),

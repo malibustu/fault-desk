@@ -38,6 +38,7 @@ from fault_desk.web.sidebar import SidebarFocus, load_manual_tree, render_desk_p
 from fault_desk.web import manuals_handlers as manuals
 from fault_desk.tickets.models import TicketStatus
 from fault_desk.manuals.bulk_import import format_bulk_summary, import_uploaded_bytes
+from fault_desk.manuals.embed_index import try_index_manual
 from fault_desk.web.multipart import file_parts, first_file, parse_multipart
 from fault_desk.web.render import render_chat_thread, render_library_chat_thread
 from fault_desk.web.static_files import try_static_response
@@ -102,7 +103,15 @@ def dispatch(
             return manuals.manuals_tag_page(cfg, parts[2], message=message)
         if parts == ["manuals", "ask"]:
             if method == "GET":
-                return manuals.manuals_ask_page(cfg, message)
+                preview_q = _first(params, "question") or _first(params, "q")
+                if _first(params, "preview") != "1":
+                    preview_q = None
+                return manuals.manuals_ask_page(
+                    cfg,
+                    message,
+                    preview_query=preview_q,
+                    product_filter=_first(params, "product_tag"),
+                )
             if method == "POST":
                 fields, _ = _form_body(headers, body)
                 return manuals.manuals_ask_submit(cfg, fields)
@@ -471,6 +480,9 @@ def _admin_manual_import(
     store = ManualStore(cfg.db_path, cfg.manuals_dir)
     try:
         report = import_uploaded_bytes(store, uploads, product_tag=product_tag)
+        for row in report.rows:
+            if row.ok and row.manual_id:
+                try_index_manual(cfg, store, row.manual_id)
         msg = format_bulk_summary(report)
     finally:
         store.close()

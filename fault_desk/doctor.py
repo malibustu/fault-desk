@@ -158,6 +158,24 @@ def _ollama_checks(cfg: DeskConfig) -> list[CheckResult]:
                 f"Pick one of: {sample}",
             )
         )
+    embed_model = cfg.ollama_embed_model
+    if embed_model in names:
+        results.append(
+            CheckResult(
+                "ollama_embed_model",
+                CheckLevel.OK,
+                f"Embedding model {embed_model!r} is available for manual semantic search",
+            )
+        )
+    else:
+        results.append(
+            CheckResult(
+                "ollama_embed_model",
+                CheckLevel.WARN,
+                f"fault-desk.json ollama_embed_model={embed_model!r} not in ollama list "
+                f"(run: ollama pull {embed_model})",
+            )
+        )
     return results
 
 

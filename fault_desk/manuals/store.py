@@ -117,6 +117,13 @@ class ManualStore:
         self._conn.commit()
         return record
 
+    def embedding_index_stats(self) -> tuple[int, int]:
+        """Return (embedded_page_count, manual_count) for the semantic index."""
+        from fault_desk.manuals.embed_index import embedding_stats, ensure_embedding_schema
+
+        ensure_embedding_schema(self._conn)
+        return embedding_stats(self._conn)
+
     def list_documents(self) -> list[ManualDocument]:
         rows = self._conn.execute(
             "SELECT * FROM manuals ORDER BY imported_at DESC",

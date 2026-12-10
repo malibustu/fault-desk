@@ -7,7 +7,34 @@ import html
 from fault_desk.asks.library_store import LibraryAskRecord
 from fault_desk.asks.store import AskRecord
 from fault_desk.rag.evidence import EvidenceChunk
+from fault_desk.rag.manual_retrieval import ManualRetrievalHit
 from fault_desk.rag.schema import AskAnswer
+
+
+def render_retrieval_preview(hits: list[ManualRetrievalHit], *, embed_model: str) -> str:
+    if not hits:
+        return (
+            '<section class="evidence-preview"><h2>Evidence preview</h2>'
+            '<p class="meta">No manual pages matched. Run '
+            "<code>python3 -m fault_desk manual embed-all</code> once if you have not "
+            f"built semantic index (<code>{html.escape(embed_model)}</code>), then try "
+            "Preview again with a product tag.</p></section>"
+        )
+    rows: list[str] = []
+    for index, hit in enumerate(hits, start=1):
+        kinds = ", ".join(html.escape(s) for s in hit.sources)
+        link = f"/manuals/read/{html.escape(hit.manual_id)}?page={hit.page_number}"
+        rows.append(
+            f"<li><span class=\"meta\">#{index} · {kinds}</span> "
+            f"<a href=\"{link}\"><strong>{html.escape(hit.title)}</strong></a> "
+            f"p.{hit.page_number} — {html.escape(hit.snippet[:160])}</li>"
+        )
+    return (
+        '<section class="evidence-preview"><h2>Evidence preview</h2>'
+        '<p class="meta">These pages are sent to Ollama as EVIDENCE (keyword + semantic merge). '
+        "Open a link to read the full page before you Ask.</p>"
+        f"<ol class=\"evidence-preview-list\">{''.join(rows)}</ol></section>"
+    )
 
 
 def render_library_chat_thread(records: list[LibraryAskRecord]) -> str:

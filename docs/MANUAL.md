@@ -32,6 +32,9 @@ Edit **`fault-desk.json`** in an editor (not the shell). Set `ollama_model` to a
 | `manual list` | Imported manuals |
 | `manual search <query>` | FTS5 search (`--product`, `--limit`) |
 | `manual ask "…"` | RAG over all manuals (`--product`, `--json`) |
+| `manual embed-all` | Build Ollama embeddings for every manual page (semantic search) |
+| `manual embed <id>` | Embed one manual by hex id |
+| `manual embed-status` | Count embedded pages/manuals |
 | `ticket ask <id> "…"` | Ollama answer with hypotheses + citations (`--json`) |
 | `ticket share <id>` | Generate vendor token + suggested URL |
 | `desk` | Engineering + admin web UI (`--host`, `--port`, default 8780) |
@@ -49,6 +52,13 @@ Edit **`fault-desk.json`** in an editor (not the shell). Set `ollama_model` to a
 - `postgres_dsn` — optional, later block
 - `offline` — skip Ollama HTTP check
 - `ollama_model` — model tag for `ticket ask` and `manual ask` (must be pulled in Ollama)
+- `ollama_embed_model` — embedding model for manual semantic search (default `nomic-embed-text`; run `ollama pull`)
+
+### Manual library ask (hybrid retrieval)
+
+1. Import PDFs and run `python3 -m fault_desk manual embed-all` once (new imports try to embed automatically).
+2. In the desk UI open **Ask library** → **Preview evidence** to see keyword + semantic page picks.
+3. Click **Ask with evidence** when the preview looks right.
 
 ### Mac → server migration (preview)
 1. Stop app
