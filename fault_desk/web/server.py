@@ -74,11 +74,15 @@ def _handler_factory(cfg_path: Path):
                     "Check the terminal where <code>make run</code> is running for details.</p>",
                     status=HTTPStatus.INTERNAL_SERVER_ERROR,
                 )
-            self.send_response(response.status.value)
-            for key, value in response.headers:
-                self.send_header(key, value)
-            self.end_headers()
-            if response.body:
-                self.wfile.write(response.body)
+            try:
+                self.send_response(response.status.value)
+                for key, value in response.headers:
+                    self.send_header(key, value)
+                self.end_headers()
+                if response.body:
+                    self.wfile.write(response.body)
+            except (BrokenPipeError, ConnectionResetError):
+                # Browser navigated away or cancelled during a slow POST (e.g. library Ask).
+                return
 
     return DeskHandler
