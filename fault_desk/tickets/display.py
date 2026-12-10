@@ -11,15 +11,19 @@ from fault_desk.tickets.models import Ticket
 def format_ticket_list_row(ticket: Ticket) -> str:
     created = ticket.created_at.strftime("%Y-%m-%d %H:%M UTC")
     inc = ticket.servicenow_inc or ""
-    return f"{ticket.id}\t{ticket.status.value}\t{created}\t{inc}\t{ticket.title}"
+    ref = ticket.desk_ref or ""
+    return f"{ref}\t{ticket.id}\t{ticket.status.value}\t{created}\t{inc}\t{ticket.title}"
 
 
 def format_ticket_show(
     ticket: Ticket,
     archives: list[ArchiveRecord],
     cfg: DeskConfig,
+    *,
+    parsed_event_counts: dict[str, int] | None = None,
 ) -> str:
     lines = [
+        f"desk_ref: {ticket.desk_ref or '(pending)'}",
         f"id: {ticket.id}",
         f"title: {ticket.title}",
         f"status: {ticket.status.value}",
@@ -39,7 +43,12 @@ def format_ticket_show(
     lines.append(f"archives: {len(archives)}")
     for record in archives:
         tag = record.product_tag or ""
+        parsed = ""
+        if parsed_event_counts is not None:
+            n = parsed_event_counts.get(str(record.id), 0)
+            parsed = f"\tparsed_lines={n}"
         lines.append(
-            f"  - {record.id}\t{record.original_name}\t{tag}\t{record.byte_size} B\tsha256={record.sha256[:16]}…"
+            f"  - {record.id}\t{record.original_name}\t{tag}\t{record.byte_size} B"
+            f"{parsed}\tsha256={record.sha256[:16]}…"
         )
     return "\n".join(lines)

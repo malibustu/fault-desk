@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from fault_desk.manuals.extract import ManualExtractError, extract_pages
+from fault_desk.manuals.title import derive_manual_title
 from fault_desk.manuals.models import ManualDocument, ManualSearchHit
 
 
@@ -71,7 +72,7 @@ class ManualStore:
         shutil.copy2(source, dest_file)
 
         pages = extract_pages(dest_file)
-        doc_title = title or source.stem
+        doc_title = title.strip() if title and title.strip() else derive_manual_title(source)
         imported_at = datetime.now(timezone.utc)
         record = ManualDocument(
             id=manual_id,
@@ -122,6 +123,35 @@ class ManualStore:
         ).fetchall()
         return [_row_to_manual(row) for row in rows]
 
+    def list_documents_sorted(self) -> list[ManualDocument]:
+        rows = self._conn.execute(
+            """
+            SELECT * FROM manuals
+            ORDER BY COALESCE(product_tag, ''), title COLLATE NOCASE
+            """,
+        ).fetchall()
+        return [_row_to_manual(row) for row in rows]
+
+    def get_document(self, manual_id: str) -> ManualDocument | None:
+        row = self._conn.execute(
+            "SELECT * FROM manuals WHERE id = ?",
+            (manual_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        return _row_to_manual(row)
+
+    def list_page_numbers(self, manual_id: str) -> list[int]:
+        rows = self._conn.execute(
+            """
+            SELECT DISTINCT page_number FROM manual_fts
+            WHERE manual_id = ?
+            ORDER BY page_number
+            """,
+            (manual_id,),
+        ).fetchall()
+        return [int(row["page_number"]) for row in rows]
+
     def page_excerpt(self, manual_id: str, page_number: int, *, max_chars: int = 2000) -> str:
         row = self._conn.execute(
             """
@@ -137,6 +167,111 @@ class ManualStore:
         if len(body) <= max_chars:
             return body
         return body[:max_chars] + "…"
+
+    def list_documents_filtered(
+        self,
+        *,
+        product_tag: str | None = None,
+        title_contains: str | None = None,
+        sort: str = "product",
+        order: str = "asc",
+    ) -> list[ManualDocument]:
+        allowed_sort = {
+            "product": "COALESCE(product_tag, '') COLLATE NOCASE",
+            "title": "title COLLATE NOCASE",
+            "imported": "imported_at",
+            "pages": "page_count",
+        }
+        sort_col = allowed_sort.get(sort, allowed_sort["product"])
+        direction = "DESC" if order.lower() == "desc" else "ASC"
+        sql = f"SELECT * FROM manuals WHERE 1=1"
+        params: list[object] = []
+        if product_tag == "__none__":
+            sql += " AND (product_tag IS NULL OR product_tag = '')"
+        elif product_tag:
+            sql += " AND product_tag = ?"
+            params.append(product_tag)
+        if title_contains:
+            sql += " AND title LIKE ?"
+            params.append(f"%{title_contains}%")
+        sql += f" ORDER BY {sort_col} {direction}, title COLLATE NOCASE"
+        rows = self._conn.execute(sql, params).fetchall()
+        return [_row_to_manual(row) for row in rows]
+
+    def distinct_product_tags(self) -> list[str]:
+        rows = self._conn.execute(
+            """
+            SELECT DISTINCT product_tag FROM manuals
+            WHERE product_tag IS NOT NULL AND product_tag != ''
+            ORDER BY product_tag COLLATE NOCASE
+            """,
+        ).fetchall()
+        return [row["product_tag"] for row in rows]
+
+    def update_product_tag(self, manual_id: str, product_tag: str | None) -> ManualDocument | None:
+        doc = self.get_document(manual_id)
+        if doc is None:
+            return None
+        tag_value = product_tag.strip() if product_tag and product_tag.strip() else None
+        self._conn.execute(
+            "UPDATE manuals SET product_tag = ? WHERE id = ?",
+            (tag_value, manual_id),
+        )
+        rows = self._conn.execute(
+            """
+            SELECT body, page_number, title FROM manual_fts
+            WHERE manual_id = ?
+            """,
+            (manual_id,),
+        ).fetchall()
+        self._conn.execute("DELETE FROM manual_fts WHERE manual_id = ?", (manual_id,))
+        for row in rows:
+            self._conn.execute(
+                """
+                INSERT INTO manual_fts (body, manual_id, page_number, title, product_tag)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    row["body"],
+                    manual_id,
+                    row["page_number"],
+                    row["title"],
+                    tag_value or "",
+                ),
+            )
+        self._conn.commit()
+        return self.get_document(manual_id)
+
+    def search_in_manual(
+        self,
+        manual_id: str,
+        query: str,
+        *,
+        limit: int = 25,
+    ) -> list[ManualSearchHit]:
+        fts_query = _fts_query(query)
+        if not fts_query:
+            return []
+        sql = """
+            SELECT manual_id, page_number, title, product_tag,
+                   snippet(manual_fts, 0, '[[', ']]', '…', 32) AS snip,
+                   bm25(manual_fts) AS rank
+            FROM manual_fts
+            WHERE manual_fts MATCH ? AND manual_id = ?
+            ORDER BY rank
+            LIMIT ?
+        """
+        rows = self._conn.execute(sql, (fts_query, manual_id, limit)).fetchall()
+        return [
+            ManualSearchHit(
+                manual_id=row["manual_id"],
+                title=row["title"],
+                product_tag=row["product_tag"] or None,
+                page_number=row["page_number"],
+                snippet=row["snip"],
+            )
+            for row in rows
+        ]
 
     def search(
         self,

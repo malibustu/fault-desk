@@ -81,6 +81,17 @@ class AskStore:
         ).fetchall()
         return [_row_to_record(row) for row in rows]
 
+    def list_for_ticket_chronological(self, ticket_id: TicketId) -> list[AskRecord]:
+        rows = self._conn.execute(
+            """
+            SELECT * FROM ticket_asks
+            WHERE ticket_id = ?
+            ORDER BY created_at ASC
+            """,
+            (ticket_id,),
+        ).fetchall()
+        return [_row_to_record(row) for row in rows]
+
     def get(self, ask_id: str) -> AskRecord | None:
         row = self._conn.execute(
             "SELECT * FROM ticket_asks WHERE id = ?",

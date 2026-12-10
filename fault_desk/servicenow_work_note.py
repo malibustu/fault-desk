@@ -18,6 +18,8 @@ def format_work_note(ticket: Ticket, answer: AskAnswer, cfg: DeskConfig) -> str:
     sn_url = incident_url(cfg.servicenow_inc_url_template, ticket.servicenow_sys_id or "")
     if sn_url:
         lines.append(f"Incident link: {sn_url}")
+    if ticket.desk_ref:
+        lines.append(f"Desk reference: {ticket.desk_ref}")
     lines.append(f"Desk ticket id: {ticket.id}")
     lines.append("")
     lines.append(f"Question: {answer.question}")

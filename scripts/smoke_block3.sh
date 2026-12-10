@@ -10,7 +10,11 @@ fi
 export PYTHONPATH="$(pwd)"
 LOG=/tmp/fault-desk-smoke.log
 PDF=/tmp/fault-desk-smoke.pdf
-printf '2026-01-01T12:00:00Z job 99999 SYNTHETIC_TEST failure on ingest\n' >"$LOG"
+cat >"$LOG" <<'EOF'
+2026-01-01T11:59:50Z job 99999 SYNTHETIC_TEST ingest pipeline start
+2026-01-01T12:00:00Z job 99999 SYNTHETIC_TEST failure on ingest
+2026-01-01T12:00:01Z job 99999 ERROR_CODE=INGEST_TEST destination unreachable
+EOF
 "$PY" << 'PY'
 import pymupdf
 p = pymupdf.open()
@@ -20,7 +24,7 @@ p.save("/tmp/fault-desk-smoke.pdf")
 p.close()
 PY
 "$PY" -m fault_desk doctor
-TICKET=$("$PY" -m fault_desk ticket create "Smoke test" | awk '{print $1}')
+TICKET=$("$PY" -m fault_desk ticket create "Smoke test" | awk '{print $2}')
 "$PY" -m fault_desk ticket attach "$TICKET" "$LOG" --product xt_via
 "$PY" -m fault_desk manual import "$PDF" --product xt_via --title "Smoke manual"
 echo "ticket=$TICKET"
