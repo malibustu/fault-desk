@@ -20,6 +20,7 @@ class HttpResponse:
             headers=[
                 ("Content-Type", "text/html; charset=utf-8"),
                 ("Content-Length", str(len(data))),
+                ("Cache-Control", "no-store, must-revalidate"),
             ],
             body=data,
         )

@@ -9,6 +9,7 @@ from pathlib import Path
 
 from fault_desk.config import DeskConfig, default_config_path, load_config
 from fault_desk.web.http_response import HttpResponse
+from fault_desk.web.layout import UI_THEME_LABEL
 from fault_desk.web.router import dispatch
 
 
@@ -22,7 +23,10 @@ def serve_desk(
     cfg_path = config_path or cfg.config_file or default_config_path()
     handler = _handler_factory(cfg_path)
     server = ThreadingHTTPServer((host, port), handler)
-    print(f"fault_desk web UI http://{host}:{port}/  (Ctrl+C to stop)")
+    print(
+        f"fault_desk web UI http://{host}:{port}/  "
+        f"theme={UI_THEME_LABEL}  (Ctrl+C to stop)"
+    )
     try:
         server.serve_forever()
     except KeyboardInterrupt:
