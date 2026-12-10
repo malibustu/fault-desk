@@ -19,6 +19,8 @@ class Block8Tests(unittest.TestCase):
             self.assertIn(b"Fault Desk", response.body)
             self.assertIn(b"Recent tickets", response.body)
             self.assertIn(b"Gordita", response.body)
+            self.assertIn(b":root {", response.body)
+            self.assertNotIn(b":root {{", response.body)
 
     def test_multipart_field(self) -> None:
         body = (

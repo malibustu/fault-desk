@@ -5,7 +5,13 @@ from __future__ import annotations
 import html
 
 # Bumped when the desk chrome changes; printed at server start for support checks.
-UI_THEME_LABEL = "evs-dark-v1"
+UI_THEME_LABEL = "evs-dark-v2"
+
+
+def _expand_css(raw: str) -> str:
+    # _BASE_CSS / _FONT_CSS use doubled braces in source; valid CSS needs single braces.
+    return raw.replace("{{", "{").replace("}}", "}")
+
 
 _FONT_CSS = """
 @font-face {{
@@ -377,8 +383,8 @@ def _sidebar_shell(title: str, body: str, flash: str, sidebar: str) -> str:
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{html.escape(title)} — Fault Desk</title>
   <style>
-  {_FONT_CSS}
-  {_BASE_CSS}
+  {_expand_css(_FONT_CSS)}
+  {_expand_css(_BASE_CSS)}
   .app-layout {{ display: flex; min-height: 100vh; background: var(--bg); }}
   .app-sidebar {{
       width: 16rem;
@@ -673,8 +679,8 @@ def _legacy_shell(title: str, body: str, flash: str, nav: str) -> str:
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{html.escape(title)} — Fault Desk</title>
   <style>
-  {_FONT_CSS}
-  {_BASE_CSS}
+  {_expand_css(_FONT_CSS)}
+  {_expand_css(_BASE_CSS)}
   </style>
 </head>
 <body>
