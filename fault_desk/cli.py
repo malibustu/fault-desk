@@ -77,6 +77,11 @@ def build_parser() -> argparse.ArgumentParser:
     desk_srv = sub.add_parser("desk", help="Engineering web UI (local browser)")
     desk_srv.add_argument("--host", default="127.0.0.1", help="Bind address (127.0.0.1 only by default)")
     desk_srv.add_argument("--port", type=int, default=8780)
+    desk_srv.add_argument(
+        "--print-ui-build",
+        action="store_true",
+        help="Show which layout.py is loaded, then exit (use before make run if UI looks wrong)",
+    )
 
     srv = sub.add_parser("serve", help="Vendor read-only HTTP server")
     srv.add_argument("--host", default="127.0.0.1", help="Bind address (127.0.0.1 only by default)")
@@ -138,6 +143,11 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "manual":
         return _manual_command(cfg, args)
     if args.command == "desk":
+        if getattr(args, "print_ui_build", False):
+            from fault_desk.web.ui_build import print_ui_build_info
+
+            print_ui_build_info()
+            return 0
         if args.port < 1 or args.port > 65535:
             print("fault_desk: --port must be from 1 to 65535.", file=sys.stderr)
             return 1

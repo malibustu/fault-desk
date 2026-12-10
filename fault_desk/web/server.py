@@ -23,10 +23,14 @@ def serve_desk(
     cfg_path = config_path or cfg.config_file or default_config_path()
     handler = _handler_factory(cfg_path)
     server = ThreadingHTTPServer((host, port), handler)
+    from pathlib import Path
+
+    layout_path = Path(__file__).resolve().parent / "layout.py"
     print(
         f"fault_desk web UI http://{host}:{port}/  "
         f"theme={UI_THEME_LABEL}  (Ctrl+C to stop)"
     )
+    print(f"  loading layout from {layout_path}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
