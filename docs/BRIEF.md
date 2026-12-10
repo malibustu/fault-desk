@@ -8,7 +8,7 @@ Offline-capable, token-free assistant for engineering and vendors: questions ove
 - No cloud LLM token spend — Ollama/local models only.
 - ~500 PDFs / ~1 GB manuals; logs per ticket.
 - EVS MAP family: Live Production, XT-Via, XSquare, IPDirector (tags/parsers over time).
-- ServiceNow: INC/sys_id on ticket now; API later.
+- ServiceNow: INC/sys_id on ticket now; paste work notes (block 5). REST API only after local desk reference + pilot UAT, and after SNOW team approves an external integration request.
 - General Q&A patterns — not built around one error type.
 
 ## Ground rules
