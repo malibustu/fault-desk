@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import html
 
+# Bumped when the desk chrome changes; printed at server start for support checks.
+UI_THEME_LABEL = "evs-dark-v1"
+
 _FONT_CSS = """
 @font-face {{
   font-family: "Gordita";
@@ -651,7 +654,7 @@ def _sidebar_shell(title: str, body: str, flash: str, sidebar: str) -> str:
         {flash}
         <div class="page-card dash-page">{body}</div>
       </div>
-      <footer class="app-footer">Local evidence desk · Ollama on your machine · offline-first</footer>
+      <footer class="app-footer">Local evidence desk · Ollama on your machine · offline-first · UI {UI_THEME_LABEL}</footer>
     </div>
   </div>
   {_DRAG_DROP_SCRIPT}
