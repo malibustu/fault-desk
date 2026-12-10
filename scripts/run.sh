@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: scripts/run.sh [setup|run|test|clean]
+# Usage: scripts/run.sh [setup|run|test|clean|verify-ui]
 set -u
 cd "$(dirname "$0")/.." || exit 1
 export PYTHONPATH="$(pwd)${PYTHONPATH:+:$PYTHONPATH}"
@@ -19,7 +19,13 @@ do_setup() {
 }
 
 do_run() {
+  echo "repo: $(pwd)"
   python3 -m fault_desk desk --host 127.0.0.1 --port 8780
+}
+
+do_verify_ui() {
+  echo "repo: $(pwd)"
+  python3 -m fault_desk desk --print-ui-build
 }
 
 do_test() {
@@ -32,6 +38,9 @@ do_clean() {
 }
 
 cmd="${1:-run}"
-"do_$cmd"
+case "$cmd" in
+  verify-ui) do_verify_ui ;;
+  *) "do_$cmd" ;;
+esac
 status=$?
 exit "$status"
