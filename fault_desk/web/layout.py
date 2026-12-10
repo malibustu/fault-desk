@@ -4,21 +4,46 @@ from __future__ import annotations
 
 import html
 
+_FONT_CSS = """
+@font-face {{
+  font-family: "Gordita";
+  src: url("/static/fonts/Gordita-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}}
+@font-face {{
+  font-family: "Gordita";
+  src: url("/static/fonts/Gordita-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}}
+@font-face {{
+  font-family: "Gordita";
+  src: url("/static/fonts/Gordita-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}}
+"""
+
 _BASE_CSS = """
     :root {{
-      --bg: #f0f2f8;
-      --surface: #ffffff;
-      --text: #0f172a;
-      --muted: #64748b;
-      --border: #e2e8f0;
-      --accent: #2563eb;
-      --accent-hover: #1d4ed8;
-      --header: #0b1220;
-      --sidebar-accent: #3b82f6;
+      --bg: #0a1628;
+      --surface: #0f2139;
+      --surface-raised: #132c4d;
+      --text: #eef3fb;
+      --muted: #8fa8c9;
+      --border: #1e3a5f;
+      --accent: #5eb0ff;
+      --accent-hover: #3d9bef;
+      --header: #071018;
+      --sidebar-accent: #5eb0ff;
       --radius: 10px;
-      --shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.06);
-      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08);
-      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      --shadow: 0 4px 24px rgba(0, 0, 0, 0.25);
+      --shadow-sm: 0 2px 12px rgba(0, 0, 0, 0.2);
+      font-family: "Gordita", "Skydance Gordita", system-ui, -apple-system, sans-serif;
       line-height: 1.55;
       color: var(--text);
     }}
@@ -76,7 +101,7 @@ _BASE_CSS = """
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      box-shadow: var(--shadow);
+      box-shadow: var(--shadow-sm);
       padding: 1.5rem 1.75rem;
   }}
   h1 {{
@@ -95,9 +120,9 @@ _BASE_CSS = """
   p {{ margin: 0.5rem 0; }}
   .meta {{ color: var(--muted); font-size: 0.875rem; }}
   .flash {{
-      background: #eff6ff;
-      border: 1px solid #bfdbfe;
-      color: #1e3a8a;
+      background: rgba(94, 176, 255, 0.12);
+      border: 1px solid rgba(94, 176, 255, 0.35);
+      color: #c7e4ff;
       padding: 0.65rem 1rem;
       border-radius: var(--radius);
       margin-bottom: 1rem;
@@ -112,7 +137,7 @@ _BASE_CSS = """
   table.data th {{
       text-align: left;
       padding: 0.6rem 0.75rem;
-      background: #f1f5f9;
+      background: var(--surface-raised);
       border-bottom: 1px solid var(--border);
       font-weight: 600;
       color: var(--muted);
@@ -124,11 +149,11 @@ _BASE_CSS = """
       padding: 0.65rem 0.75rem;
       border-bottom: 1px solid var(--border);
   }}
-  table.data tr:hover td {{ background: #f8fafc; }}
+  table.data tr:hover td {{ background: rgba(255, 255, 255, 0.04); }}
   table.data a {{ color: var(--accent); text-decoration: none; font-weight: 500; }}
   table.data a:hover {{ text-decoration: underline; }}
   .form-panel {{
-      background: #f8fafc;
+      background: var(--surface-raised);
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 1rem 1.15rem;
@@ -151,10 +176,11 @@ _BASE_CSS = """
       border: 1px solid var(--border);
       border-radius: 6px;
       font: inherit;
-      background: #fff;
+      background: var(--bg);
+      color: var(--text);
   }}
   input:focus, select:focus, textarea:focus {{
-      outline: 2px solid #93c5fd;
+      outline: 2px solid rgba(94, 176, 255, 0.45);
       border-color: var(--accent);
   }}
   textarea {{ min-height: 5.5rem; resize: vertical; }}
@@ -173,16 +199,17 @@ _BASE_CSS = """
   .btn-primary {{ background: var(--accent); color: #fff; }}
   .btn-primary:hover {{ background: var(--accent-hover); }}
   .btn-secondary {{
-      background: #fff;
+      background: transparent;
       color: var(--text);
       border: 1px solid var(--border);
   }}
+  .btn-secondary:hover {{ background: rgba(255, 255, 255, 0.06); }}
   .toolbar {{ margin: 1rem 0; display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }}
   pre, .mono {{ font-family: ui-monospace, "Cascadia Code", monospace; font-size: 0.85rem; white-space: pre-wrap; }}
   .chat-turn {{
       margin: 1rem 0;
       padding: 1rem;
-      background: #f8fafc;
+      background: var(--surface-raised);
       border: 1px solid var(--border);
       border-radius: var(--radius);
   }}
@@ -205,7 +232,7 @@ _BASE_CSS = """
       padding: 1.25rem 1.35rem;
       max-height: 36rem;
       overflow: auto;
-      background: #fff;
+      background: var(--bg);
       margin: 0.75rem 0;
       font-size: 0.95rem;
       line-height: 1.55;
@@ -227,7 +254,7 @@ _BASE_CSS = """
       border: 1px solid var(--border);
       border-radius: var(--radius);
       margin: 0.5rem 0;
-      background: #fff;
+      background: var(--surface);
   }}
   details.tag-accordion summary {{
       cursor: pointer;
@@ -237,7 +264,7 @@ _BASE_CSS = """
   }}
   details.tag-accordion[open] summary {{
       border-bottom: 1px solid var(--border);
-      background: #f8fafc;
+      background: var(--surface-raised);
   }}
   .tag-label {{ margin-right: 0.35rem; }}
   .tag-manual-list {{
@@ -251,7 +278,7 @@ _BASE_CSS = """
       border-radius: 2px;
   }}
   .in-doc-hits {{
-      background: #f8fafc;
+      background: var(--surface-raised);
       border: 1px solid var(--border);
       border-radius: var(--radius);
       padding: 0.75rem 1rem;
@@ -347,31 +374,31 @@ def _sidebar_shell(title: str, body: str, flash: str, sidebar: str) -> str:
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{html.escape(title)} — Fault Desk</title>
   <style>
+  {_FONT_CSS}
   {_BASE_CSS}
-  .app-layout {{ display: flex; min-height: 100vh; }}
+  .app-layout {{ display: flex; min-height: 100vh; background: var(--bg); }}
   .app-sidebar {{
-      width: 17.5rem;
+      width: 16rem;
       flex-shrink: 0;
-      background: linear-gradient(180deg, #0f172a 0%, var(--header) 100%);
-      color: #e2e8f0;
-      padding: 1rem 0.75rem 2rem;
+      background: var(--bg);
+      color: #cbd5e1;
+      padding: 1.25rem 0.85rem 2rem;
       overflow-y: auto;
-      border-right: 1px solid #1e293b;
-      box-shadow: 4px 0 24px rgba(15, 23, 42, 0.08);
+      border-right: 1px solid var(--border);
   }}
   .app-main {{
       flex: 1;
       min-width: 0;
       display: flex;
       flex-direction: column;
-      background: linear-gradient(180deg, #e8ecf4 0%, var(--bg) 12rem);
+      background: var(--bg);
   }}
   .app-main-inner {{
       flex: 1;
-      max-width: 68rem;
+      max-width: 52rem;
       width: 100%;
       margin: 0 auto;
-      padding: 1.5rem 1.75rem 2rem;
+      padding: 1.5rem 2rem 2rem;
   }}
   .app-footer {{
       text-align: center;
@@ -380,10 +407,40 @@ def _sidebar_shell(title: str, body: str, flash: str, sidebar: str) -> str:
       padding: 0.75rem 1rem 1.25rem;
   }}
   .page-card.dash-page {{
-      padding: 1.75rem 2rem;
+      background: transparent;
       border: none;
-      box-shadow: var(--shadow);
+      box-shadow: none;
+      padding: 0;
   }}
+  .evs-home-title {{
+      margin: 0 0 0.65rem;
+      font-size: 2.35rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+  }}
+  .evs-home-lead {{
+      margin: 0 0 1.75rem;
+      color: var(--muted);
+      font-size: 0.95rem;
+      max-width: 40rem;
+      line-height: 1.6;
+  }}
+  .dash-rule {{
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 1.75rem 0 1.35rem;
+  }}
+  .guide-list {{
+      margin: 0 0 1.75rem;
+      padding-left: 1.2rem;
+      color: var(--muted);
+      font-size: 0.92rem;
+      line-height: 1.65;
+  }}
+  .guide-list a {{ color: var(--accent); text-decoration: none; }}
+  .guide-list a:hover {{ text-decoration: underline; }}
+  .guide-list strong {{ color: var(--text); font-weight: 600; }}
   .sidebar-brand {{
       display: block;
       color: #f8fafc;
@@ -394,15 +451,7 @@ def _sidebar_shell(title: str, body: str, flash: str, sidebar: str) -> str:
       letter-spacing: -0.02em;
   }}
   .sidebar-brand-sub {{
-      display: block;
-      font-size: 0.7rem;
-      font-weight: 500;
-      color: #94a3b8;
-      text-transform: uppercase;
-      letter-spacing: 0.06em;
-      padding: 0 0.65rem 1rem;
-      margin-bottom: 0.5rem;
-      border-bottom: 1px solid rgba(255,255,255,0.08);
+      display: none;
   }}
   .dash-hero {{ margin-bottom: 1.75rem; }}
   .dash-eyebrow {{
@@ -422,9 +471,17 @@ def _sidebar_shell(title: str, body: str, flash: str, sidebar: str) -> str:
   .dash-subtitle {{ margin: 0; color: var(--muted); font-size: 0.95rem; max-width: 42rem; }}
   .stat-grid {{
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-      gap: 1rem;
-      margin-bottom: 1.5rem;
+      grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+      gap: 1.5rem;
+      margin-bottom: 0.5rem;
+  }}
+  .evs-stats .stat-card,
+  .evs-stats .stat-card-link {{
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      padding: 0;
+      border-radius: 0;
   }}
   .stat-card {{
       background: var(--surface);
@@ -436,12 +493,9 @@ def _sidebar_shell(title: str, body: str, flash: str, sidebar: str) -> str:
   .stat-card-link {{
       text-decoration: none;
       color: inherit;
-      transition: border-color 0.15s, box-shadow 0.15s;
+      transition: opacity 0.15s;
   }}
-  .stat-card-link:hover {{
-      border-color: #93c5fd;
-      box-shadow: var(--shadow);
-  }}
+  .stat-card-link:hover {{ opacity: 0.85; }}
   .stat-label {{
       margin: 0;
       font-size: 0.72rem;
@@ -452,11 +506,12 @@ def _sidebar_shell(title: str, body: str, flash: str, sidebar: str) -> str:
   }}
   .stat-value {{
       margin: 0.35rem 0 0.15rem;
-      font-size: 1.85rem;
+      font-size: 2.15rem;
       font-weight: 700;
       letter-spacing: -0.03em;
       line-height: 1.1;
   }}
+  .evs-stats .stat-value {{ font-size: 2.5rem; }}
   .stat-detail {{ margin: 0; font-size: 0.8rem; color: var(--muted); }}
   .dash-columns {{
       display: grid;
@@ -469,28 +524,29 @@ def _sidebar_shell(title: str, body: str, flash: str, sidebar: str) -> str:
     .app-sidebar {{ width: 14rem; }}
   }}
   .dash-panel {{
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      box-shadow: var(--shadow-sm);
-      overflow: hidden;
+      background: transparent;
+      border: none;
+      border-radius: 0;
+      box-shadow: none;
+      overflow: visible;
   }}
   .panel-head {{
-      padding: 0.85rem 1.15rem;
-      border-bottom: 1px solid var(--border);
-      background: linear-gradient(180deg, #fafbfc, #fff);
+      padding: 0 0 0.65rem;
+      border-bottom: none;
+      background: transparent;
   }}
   .panel-title {{
       margin: 0;
       font-size: 0.95rem;
       font-weight: 600;
   }}
-  .panel-body {{ padding: 1rem 1.15rem 1.15rem; }}
+  .panel-body {{ padding: 0; }}
   .panel-foot {{
-      padding: 0.65rem 1.15rem;
-      border-top: 1px solid var(--border);
-      background: #f8fafc;
+      padding: 0.75rem 0 0;
+      border-top: none;
+      background: transparent;
       font-size: 0.85rem;
+      color: var(--muted);
   }}
   .action-tiles {{ display: flex; flex-direction: column; gap: 0.65rem; }}
   .action-tile {{
@@ -500,12 +556,12 @@ def _sidebar_shell(title: str, body: str, flash: str, sidebar: str) -> str:
       border-radius: var(--radius);
       text-decoration: none;
       color: inherit;
-      background: #fafbfc;
+      background: var(--surface-raised);
       transition: border-color 0.15s, background 0.15s;
   }}
   .action-tile:hover {{
-      border-color: #93c5fd;
-      background: #eff6ff;
+      border-color: var(--accent);
+      background: rgba(94, 176, 255, 0.08);
   }}
   .action-tile-title {{ margin: 0 0 0.25rem; font-size: 0.95rem; font-weight: 600; }}
   .action-tile-desc {{ margin: 0 0 0.5rem; font-size: 0.82rem; color: var(--muted); }}
@@ -518,10 +574,10 @@ def _sidebar_shell(title: str, body: str, flash: str, sidebar: str) -> str:
       font-weight: 600;
       text-transform: lowercase;
   }}
-  .status-open, .status-investigating {{ background: #dbeafe; color: #1e40af; }}
-  .status-waiting_vendor {{ background: #fef3c7; color: #92400e; }}
-  .status-closed {{ background: #e2e8f0; color: #475569; }}
-  .form-panel.dash-form {{ max-width: none; background: #fafbfc; }}
+  .status-open, .status-investigating {{ background: rgba(94, 176, 255, 0.2); color: #b8dcff; }}
+  .status-waiting_vendor {{ background: rgba(251, 191, 36, 0.2); color: #fde68a; }}
+  .status-closed {{ background: rgba(148, 163, 184, 0.2); color: #cbd5e1; }}
+  .form-panel.dash-form {{ max-width: none; background: var(--surface-raised); }}
   .tag-page-list {{ list-style: none; margin: 0; padding: 0; }}
   .sidebar-item {{
       display: block;
@@ -532,8 +588,12 @@ def _sidebar_shell(title: str, body: str, flash: str, sidebar: str) -> str:
       font-size: 0.9rem;
       font-weight: 500;
   }}
-  .sidebar-item:hover {{ background: rgba(255,255,255,0.08); color: #fff; }}
-  .sidebar-item.active {{ background: rgba(255,255,255,0.14); color: #fff; }}
+  .sidebar-item:hover {{ background: rgba(255,255,255,0.06); color: #fff; }}
+  .sidebar-item.active {{
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      border-radius: 8px;
+  }}
   .sidebar-admin-link {{ margin-top: 1.25rem; font-size: 0.85rem; color: #94a3b8; }}
   .sidebar-manuals-root > summary {{ list-style: none; cursor: pointer; }}
   .sidebar-manuals-root > summary::-webkit-details-marker {{ display: none; }}
@@ -573,11 +633,11 @@ def _sidebar_shell(title: str, body: str, flash: str, sidebar: str) -> str:
       padding: 1.25rem;
       max-height: 85vh;
       overflow-y: auto;
-      background: #fff;
+      background: var(--bg);
   }}
   .reader-page {{ margin-bottom: 2rem; padding-bottom: 1.5rem; border-bottom: 1px dashed var(--border); }}
   .reader-page-label {{ font-size: 0.75rem; text-transform: uppercase; color: var(--muted); margin: 0 0 0.75rem; }}
-  .tag-form-prominent {{ max-width: none; background: #f8fafc; padding: 1rem; border-radius: var(--radius); border: 1px solid var(--border); }}
+  .tag-form-prominent {{ max-width: none; background: var(--surface-raised); padding: 1rem; border-radius: var(--radius); border: 1px solid var(--border); }}
   .tag-form-inline {{ margin: 0.35rem 0; }}
   .tag-form-inline select {{ max-width: 8rem; width: auto; }}
   .manual-tag-row {{ display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin: 0.65rem 0 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border); }}
@@ -610,6 +670,7 @@ def _legacy_shell(title: str, body: str, flash: str, nav: str) -> str:
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{html.escape(title)} — Fault Desk</title>
   <style>
+  {_FONT_CSS}
   {_BASE_CSS}
   </style>
 </head>

@@ -89,7 +89,7 @@ def build_sidebar_html(
     return f"""<nav class="sidebar-nav" aria-label="Desk">
   <a class="sidebar-brand" href="/">Fault Desk</a>
   <span class="sidebar-brand-sub">Engineering support</span>
-  <a class="sidebar-item {tickets_active}" href="/">Dashboard</a>
+  <a class="sidebar-item {tickets_active}" href="/">Home</a>
   <details class="sidebar-manuals-root"{manuals_open}>
     <summary class="sidebar-item {manuals_active}">Manuals</summary>
     <div class="sidebar-manuals-inner">
