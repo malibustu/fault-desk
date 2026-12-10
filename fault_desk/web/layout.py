@@ -169,6 +169,16 @@ _BASE_CSS = """
       margin: 1rem 0;
     max-width: 32rem;
   }}
+  section.evidence-preview {{
+      margin: 1.25rem 0;
+      padding: 1rem 1.15rem;
+      background: var(--surface-raised);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+  }}
+  section.evidence-preview h2 {{ margin-top: 0; font-size: 1.05rem; }}
+  ol.evidence-preview-list {{ margin: 0.5rem 0 0; padding-left: 1.25rem; }}
+  ol.evidence-preview-list li {{ margin: 0.45rem 0; }}
   label {{
       display: block;
       margin: 0.75rem 0 0.35rem;

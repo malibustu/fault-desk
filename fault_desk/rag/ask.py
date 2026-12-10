@@ -12,7 +12,8 @@ from fault_desk.manuals.store import ManualStore
 from fault_desk.rag.evidence import EvidenceChunk
 from fault_desk.rag.prompt import build_messages
 from fault_desk.parsers.index_store import LogEventStore
-from fault_desk.rag.retrieve import retrieve_for_ticket, retrieve_manuals
+from fault_desk.rag.manual_retrieval import retrieve_manual_library
+from fault_desk.rag.retrieve import retrieve_for_ticket
 from fault_desk.rag.schema import AskAnswer, SchemaError, parse_ask_answer
 from fault_desk.tickets.models import TicketId
 
@@ -69,7 +70,12 @@ def ask_manual_library(
     product_tag: str | None = None,
     chat_fn: ChatJsonFn | None = None,
 ) -> tuple[AskAnswer, list[EvidenceChunk]]:
-    chunks = retrieve_manuals(question, manual_store, product_tag=product_tag)
+    chunks = retrieve_manual_library(
+        question,
+        manual_store,
+        cfg=cfg,
+        product_tag=product_tag,
+    )
     allowed = frozenset(c.evidence_id for c in chunks)
     messages = build_messages(question, chunks)
     try:

@@ -15,6 +15,14 @@ from fault_desk.tickets.resolve import resolve_ticket_id
 from fault_desk.manuals.display import format_manual_row, format_search_hit
 from fault_desk.manuals.extract import ManualExtractError
 from fault_desk.manuals.bulk_import import collect_pdf_paths, format_bulk_report, import_pdf_paths
+from fault_desk.manuals.embed_index import (
+    embedding_stats,
+    ensure_embedding_schema,
+    index_all_manuals,
+    index_manual,
+    try_index_manual,
+)
+from fault_desk.llm.ollama_embed import OllamaEmbedError
 from fault_desk.products import normalize_product_tag
 from fault_desk.manuals.store import ManualStore
 from fault_desk.asks.store import AskStore
@@ -113,6 +121,10 @@ def build_parser() -> argparse.ArgumentParser:
     lib_ask.add_argument("question")
     lib_ask.add_argument("--product", dest="product_tag", help="Limit search to one product tag")
     lib_ask.add_argument("--json", action="store_true", help="Print validated JSON only")
+    manual_sub.add_parser("embed-all", help="Build semantic embeddings for all manuals (Ollama)")
+    emb_one = manual_sub.add_parser("embed", help="Embed one manual by id")
+    emb_one.add_argument("manual_id")
+    manual_sub.add_parser("embed-status", help="Show embedding index counts")
 
     return parser
 
@@ -348,6 +360,9 @@ def _manual_command(cfg, args) -> int:
                 print(f"fault_desk: {exc}", file=sys.stderr)
                 return 1
             print(f"{doc.id}\t{doc.page_count} pages\t{doc.title}")
+            embedded = try_index_manual(cfg, store, doc.id)
+            if embedded:
+                print(f"embedded_pages\t{embedded}")
             return 0
         if args.manual_cmd == "import-dir":
             try:
@@ -367,6 +382,11 @@ def _manual_command(cfg, args) -> int:
                 product_tag=args.product_tag,
             )
             print(format_bulk_report(report))
+            for row in report.rows:
+                if row.ok and row.manual_id:
+                    embedded = try_index_manual(cfg, store, row.manual_id)
+                    if embedded:
+                        print(f"embedded\t{row.manual_id}\t{embedded}")
             return 0 if report.fail_count == 0 else 1
         if args.manual_cmd == "set-product":
             tag_value = normalize_product_tag(args.product_tag)
@@ -393,6 +413,38 @@ def _manual_command(cfg, args) -> int:
                 print("manual_id\tpage\tproduct\ttitle\tsnippet")
             for hit in hits:
                 print(format_search_hit(hit))
+            return 0
+        if args.manual_cmd == "embed-status":
+            ensure_embedding_schema(store._conn)  # noqa: SLF001
+            pages, manuals = embedding_stats(store._conn)  # noqa: SLF001
+            print(f"embed_pages\t{pages}")
+            print(f"embed_manuals\t{manuals}")
+            print(f"embed_model\t{cfg.ollama_embed_model}")
+            return 0
+        if args.manual_cmd == "embed-all":
+            try:
+                manual_count, page_count = index_all_manuals(cfg, store)
+            except OllamaEmbedError as exc:
+                print(f"fault_desk: {exc}", file=sys.stderr)
+                return 1
+            print(f"embedded_manuals\t{manual_count}")
+            print(f"embedded_pages\t{page_count}")
+            return 0
+        if args.manual_cmd == "embed":
+            try:
+                pages = index_manual(
+                    store,
+                    args.manual_id,
+                    host=cfg.ollama_host,
+                    model=cfg.ollama_embed_model,
+                )
+            except OllamaEmbedError as exc:
+                print(f"fault_desk: {exc}", file=sys.stderr)
+                return 1
+            if pages == 0:
+                print(f"fault_desk: no pages for manual {args.manual_id}", file=sys.stderr)
+                return 1
+            print(f"embedded_pages\t{pages}")
             return 0
         if args.manual_cmd == "ask":
             try:

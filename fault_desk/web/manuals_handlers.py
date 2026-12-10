@@ -14,7 +14,9 @@ from fault_desk.manuals.store import ManualStore
 from fault_desk.products import add_product_tag, normalize_product_tag, product_options_html
 from fault_desk.rag.ask import AskError, ask_manual_library
 from fault_desk.web.multipart import file_parts
-from fault_desk.web.render import render_library_chat_thread
+from fault_desk.manuals.embed_index import try_index_manual
+from fault_desk.rag.manual_retrieval import plan_manual_retrieval
+from fault_desk.web.render import render_library_chat_thread, render_retrieval_preview
 from fault_desk.web.http_response import HttpResponse
 from fault_desk.web.dashboard import action_tile, dash_panel, page_hero, stat_card
 from fault_desk.web.sidebar import (
@@ -102,6 +104,9 @@ def manuals_import(
     store = ManualStore(cfg.db_path, cfg.manuals_dir)
     try:
         report = import_uploaded_bytes(store, uploads, product_tag=None)
+        for row in report.rows:
+            if row.ok and row.manual_id:
+                try_index_manual(cfg, store, row.manual_id)
         msg = format_bulk_summary(report)
     finally:
         store.close()
@@ -150,21 +155,63 @@ def manuals_tag_page(cfg: DeskConfig, tag_slug: str, message: str | None) -> Htt
     return HttpResponse.html(render_desk_page(cfg, label, content, focus, message=message))
 
 
-def manuals_ask_page(cfg: DeskConfig, message: str | None) -> HttpResponse:
+def manuals_ask_page(
+    cfg: DeskConfig,
+    message: str | None,
+    *,
+    preview_query: str | None = None,
+    product_filter: str | None = None,
+) -> HttpResponse:
     library = LibraryAskStore(cfg.db_path)
+    store = ManualStore(cfg.db_path, cfg.manuals_dir)
     try:
         records = library.list_chronological()
+        embed_pages, embed_manuals = store.embedding_index_stats()
     finally:
         library.close()
+        store.close()
     chat_html = render_library_chat_thread(records)
-    product_opts = product_options_html(cfg.product_tags, blank_label="All products")
+    product_opts = product_options_html(
+        cfg.product_tags,
+        blank_label="All products",
+        selected=product_filter,
+    )
+    question_value = html.escape(preview_query or "")
+    preview_html = ""
+    if preview_query and preview_query.strip():
+        store = ManualStore(cfg.db_path, cfg.manuals_dir)
+        try:
+            hits = plan_manual_retrieval(
+                preview_query.strip(),
+                store,
+                cfg=cfg,
+                product_tag=product_filter or None,
+            )
+        finally:
+            store.close()
+        preview_html = render_retrieval_preview(hits, embed_model=cfg.ollama_embed_model)
+    index_line = (
+        f"Semantic index: {embed_pages} page(s) across {embed_manuals} manual(s) "
+        f"({html.escape(cfg.ollama_embed_model)}). "
+        f"Rebuild: <span class=\"mono\">python3 -m fault_desk manual embed-all</span>"
+    )
     content = f"""<h1>Ask the manual library</h1>
-<p class="meta">Local Ollama ({html.escape(cfg.ollama_model)}). Answers cite manual pages only.</p>
+<p class="meta">Local Ollama chat: {html.escape(cfg.ollama_model)}. Evidence-first — citations only from retrieved pages.</p>
+<p class="meta">{index_line}</p>
 {chat_html}
-<form class="form-panel" method="post" action="/manuals/ask">
-  <label>Question <textarea name="question" required></textarea></label>
+<form class="form-panel" method="get" action="/manuals/ask">
+  <label>Question <textarea name="question" required>{question_value}</textarea></label>
   <label>Limit to tag (optional) <select name="product_tag">{product_opts}</select></label>
-  <button class="btn btn-primary" type="submit">Ask</button>
+  <div class="toolbar">
+    <button class="btn btn-secondary" type="submit" name="preview" value="1">Preview evidence</button>
+  </div>
+</form>
+{preview_html}
+<form class="form-panel" method="post" action="/manuals/ask">
+  <p class="meta">Preview first if you want to see which manual pages Ollama will see. Ask uses the same retrieval.</p>
+  <label>Question <textarea name="question" required>{question_value}</textarea></label>
+  <label>Limit to tag (optional) <select name="product_tag">{product_opts}</select></label>
+  <button class="btn btn-primary" type="submit">Ask with evidence</button>
 </form>"""
     focus = SidebarFocus(section="manuals")
     return HttpResponse.html(render_desk_page(cfg, "Manual Q&A", content, focus, message=message))

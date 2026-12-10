@@ -16,4 +16,5 @@
 | 11 | Manual sort/filter/tags + readable reader | done | |
 | 12 | Tag accordion, reader headings, library ask (Ollama) | done | |
 | 13 | Sidebar, manual tree, drag tags, scroll reader, dashboard UI | done (review) | |
+| 14 | Hybrid FTS + Ollama embeddings; evidence preview on library ask | done (review) | |
 | — | ServiceNow REST API | deferred | After pilot; SNOW team external request |
