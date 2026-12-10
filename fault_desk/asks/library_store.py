@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from fault_desk.rag.evidence import EvidenceChunk
-from fault_desk.rag.schema import AskAnswer, parse_ask_answer
+from fault_desk.rag.schema import AskAnswer, SchemaError, parse_ask_answer
 
 
 @dataclass(frozen=True)
@@ -89,7 +89,13 @@ class LibraryAskStore:
             """,
             (limit,),
         ).fetchall()
-        return [_row_to_record(row) for row in rows]
+        records: list[LibraryAskRecord] = []
+        for row in rows:
+            try:
+                records.append(_row_to_record(row))
+            except (json.JSONDecodeError, SchemaError, KeyError, TypeError, ValueError):
+                continue
+        return records
 
 
 def _answer_to_dict(answer: AskAnswer) -> dict:

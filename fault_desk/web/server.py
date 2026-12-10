@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import traceback
+from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -56,14 +58,22 @@ def _handler_factory(cfg_path: Path):
             body = self.rfile.read(length) if length else b""
             header_map = {k: v for k, v in self.headers.items()}
             cfg = load_config(cfg_path)
-            response = dispatch(
-                cfg,
-                method,
-                parsed.path,
-                parsed.query,
-                header_map,
-                body,
-            )
+            try:
+                response = dispatch(
+                    cfg,
+                    method,
+                    parsed.path,
+                    parsed.query,
+                    header_map,
+                    body,
+                )
+            except Exception:
+                traceback.print_exc()
+                response = HttpResponse.html(
+                    "<h1>Desk error</h1><p class=\"meta\">The request failed. "
+                    "Check the terminal where <code>make run</code> is running for details.</p>",
+                    status=HTTPStatus.INTERNAL_SERVER_ERROR,
+                )
             self.send_response(response.status.value)
             for key, value in response.headers:
                 self.send_header(key, value)

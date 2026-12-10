@@ -261,7 +261,10 @@ class ManualStore:
             ORDER BY rank
             LIMIT ?
         """
-        rows = self._conn.execute(sql, (fts_query, manual_id, limit)).fetchall()
+        try:
+            rows = self._conn.execute(sql, (fts_query, manual_id, limit)).fetchall()
+        except sqlite3.OperationalError:
+            return []
         return [
             ManualSearchHit(
                 manual_id=row["manual_id"],
@@ -298,7 +301,10 @@ class ManualStore:
         sql += " ORDER BY rank LIMIT ?"
         params.append(limit)
 
-        rows = self._conn.execute(sql, params).fetchall()
+        try:
+            rows = self._conn.execute(sql, params).fetchall()
+        except sqlite3.OperationalError:
+            return []
         return [
             ManualSearchHit(
                 manual_id=row["manual_id"],
@@ -340,8 +346,12 @@ def _fts_query(raw: str) -> str:
     cleaned = raw.strip()
     if not cleaned:
         return ""
-    tokens = re.findall(r"[\w][\w.-]*", cleaned, flags=re.UNICODE)
+    # Letters/digits/underscore only — dots and punctuation break FTS5 MATCH syntax.
+    tokens = re.findall(r"\w+", cleaned, flags=re.UNICODE)
     if not tokens:
         return ""
-    # AND each token so multi-word queries narrow results.
-    return " ".join(f'"{token}"' if "-" in token else token for token in tokens)
+    quoted: list[str] = []
+    for token in tokens:
+        safe = token.replace('"', '""')
+        quoted.append(f'"{safe}"')
+    return " ".join(quoted)
