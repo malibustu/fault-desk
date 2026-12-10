@@ -5,10 +5,15 @@ import unittest
 from pathlib import Path
 
 from fault_desk.manuals.reader_format import format_page_for_reader
-from fault_desk.manuals.store import ManualStore
+from fault_desk.manuals.store import ManualStore, _fts_query
 
 
 class Block11ManualsTests(unittest.TestCase):
+    def test_fts_query_avoids_dot_syntax_errors(self) -> None:
+        built = _fts_query("How does v2.0 networking work?")
+        self.assertNotIn("v2.0", built)
+        self.assertIn('"v2"', built)
+
     def test_reader_formats_paragraphs_and_highlight(self) -> None:
         text = "Codec failure\n\nSecond paragraph ingest."
         html_out = format_page_for_reader(text, "ingest")
